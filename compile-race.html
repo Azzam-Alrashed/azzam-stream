@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Compile Race</title>
+<style>
+  /* Compile Race: chat types the next word of an Arabic program; when it's complete, it "compiles".
+     The page is the whole stream frame (default 1080x1920). The panel sits beside the camera ring.
+     URL: ?w=1080&h=1920&px=640&py=1320&pw=420&ph=560   add &green for a test background, &demo to self-play. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.green { background: #111; }
+  #stage { position: fixed; left: 0; top: 0; transform-origin: 0 0; }
+  #panel {
+    position: absolute; box-sizing: border-box; padding: 22px 24px; direction: rtl;
+    font-family: "Geeza Pro", "Al Nile", sans-serif; color: #e8fbff;
+    background: rgba(8, 0, 22, .72); border-radius: 22px;
+    border: 2px solid #ff4fd8; box-shadow: 0 0 18px #ff4fd899, inset 0 0 30px #00e5ff22;
+  }
+  #panel.err { animation: shake .45s; border-color: #ff2d55; box-shadow: 0 0 30px #ff2d55; }
+  #panel.win { border-color: #00ff88; box-shadow: 0 0 40px #00ff88, inset 0 0 40px #00ff8844; }
+  @keyframes shake { 20%,60% { transform: translateX(-10px); } 40%,80% { transform: translateX(10px); } }
+  .title { font-size: 26px; font-weight: bold; color: #ff7be6; text-shadow: 0 0 10px #ff4fd8; }
+  .title small { color: #00e5ff; font-size: 18px; text-shadow: 0 0 8px #00e5ff; margin-right: 8px; }
+  .goal { font-size: 19px; color: #9adfff; margin: 6px 0 14px; }
+  #code {
+    direction: rtl; font: bold 30px/1.7 Menlo, "Geeza Pro", monospace; min-height: 160px;
+    padding: 12px 14px; background: rgba(0,0,0,.45); border-radius: 12px; border: 1px solid #00e5ff55;
+  }
+  .w { color: #5dffb0; text-shadow: 0 0 10px #00ff88; }
+  .w.new { animation: pop .7s; }
+  .s { color: #ffd84a; }
+  .blank { color: #ffffff55; border-bottom: 3px solid #00e5ff; animation: blink 1s infinite; }
+  @keyframes blink { 50% { border-color: transparent; } }
+  @keyframes pop { from { color: #fff; text-shadow: 0 0 30px #fff; } }
+  .bank { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { font-size: 22px; padding: 2px 12px; border-radius: 10px; border: 1px solid #ff4fd8aa;
+          color: #ffd0f4; background: #ff4fd81a; }
+  #status { margin-top: 14px; font-size: 21px; min-height: 30px; unicode-bidi: plaintext; }
+  #status.err { color: #ff6b81; text-shadow: 0 0 8px #ff2d55; }
+  #status.ok { color: #5dffb0; text-shadow: 0 0 8px #00ff88; }
+  #board { margin-top: 10px; font-size: 18px; color: #fac775; }
+  .hint { position: absolute; bottom: 14px; left: 24px; right: 24px; font-size: 16px; color: #ffffff88; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="panel">
+  <div class="title">سباق الترجمة <small>Compile Race</small></div>
+  <div class="goal" id="goal"></div>
+  <div id="code"></div>
+  <div class="bank" id="bank"></div>
+  <div id="status"></div>
+  <div id="board"></div>
+  <div class="hint">اكتب الكلمة التالية في الشات ✦</div>
+</div></div>
+<script>
+// 1. Frame and panel position from the URL.
+const p = new URLSearchParams(location.search);
+const W = +p.get('w') || 1080, H = +p.get('h') || 1920;
+const PX = +p.get('px') || 640, PY = +p.get('py') || 1320, PW = +p.get('pw') || 420, PH = +p.get('ph') || 560;
+if (p.has('green')) document.body.classList.add('green');
+const stage = document.getElementById('stage'), panel = document.getElementById('panel');
+Object.assign(stage.style, { width: W + 'px', height: H + 'px' });
+Object.assign(panel.style, { left: PX + 'px', top: PY + 'px', width: PW + 'px', height: PH + 'px' });
+const fit = () => stage.style.transform = `scale(${innerWidth / W}, ${innerHeight / H})`;
+addEventListener('resize', fit); fit();
+
+// 2. The programs. {w} = a word chat must type; {s} = symbols filled in automatically.
+const programs = [
+  { goal: 'الهدف: اطبع تحية',           out: 'مرحبا يا عالم',
+    parts: [{w:'اطبع'},{s:'("'},{w:'مرحبا'},{s:' '},{w:'يا'},{s:' '},{w:'عالم'},{s:'")'}] },
+  { goal: 'الهدف: اجمع رقمين',          out: '٨',
+    parts: [{w:'متغير'},{s:' '},{w:'س'},{s:' = '},{w:'٥'},{s:'\n'},{w:'اطبع'},{s:'('},{w:'س'},{s:' + '},{w:'٣'},{s:')'}] },
+  { goal: 'الهدف: شرط بسيط',            out: 'كبير',
+    parts: [{w:'إذا'},{s:' ('},{w:'س'},{s:' > ٣) {\n  '},{w:'اطبع'},{s:'("'},{w:'كبير'},{s:'")\n}'}] },
+  { goal: 'الهدف: كرر ثلاث مرات',       out: 'CAOCAP CAOCAP CAOCAP',
+    parts: [{w:'كرر'},{s:' '},{w:'٣'},{s:' '},{w:'مرات'},{s:' {\n  '},{w:'اطبع'},{s:'("'},{w:'CAOCAP'},{s:'")\n}'}] },
+];
+
+// Typing helpers: ignore Arabic vowel marks, and accept 5 for ٥.
+const norm = s => s.trim().toLowerCase()
+  .replace(/[ً-ْـ]/g, '')
+  .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+  .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+
+let prog = 0, step = 0, fresh = -1, busy = false;
+const scores = {};
+
+function words() { return programs[prog].parts.filter(x => x.w); }
+
+// 3. Draw the code so far, a blinking blank for the next word, and the word bank.
+function render() {
+  const P = programs[prog];
+  document.getElementById('goal').textContent = P.goal;
+  const code = document.getElementById('code');
+  code.replaceChildren();
+  let wi = 0, shownBlank = false;
+  for (const part of P.parts) {
+    const span = document.createElement('span');
+    if (part.s) {
+      if (shownBlank) break;                 // show symbols only up to the next blank
+      span.className = 's'; span.textContent = part.s;
+    } else if (wi < step) {
+      span.className = 'w' + (wi === fresh ? ' new' : ''); span.textContent = part.w; wi++;
+    } else {
+      span.className = 'blank'; span.textContent = ' '.repeat(Math.max(3, part.w.length)); shownBlank = true; wi++;
+    }
+    code.appendChild(span);
+  }
+  code.innerHTML = code.innerHTML.replace(/\n/g, '<br>');
+  const bank = document.getElementById('bank');
+  bank.replaceChildren();
+  const left = words().slice(step).map(x => x.w);
+  [...new Set(left)].sort(() => Math.random() - 0.5).forEach(w => {
+    const c = document.createElement('span'); c.className = 'chip'; c.textContent = w; bank.appendChild(c);
+  });
+  const top = Object.entries(scores).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  document.getElementById('board').textContent = top.length ? '🏆 ' + top.map(([n, s]) => `${n} ${s}`).join('  ·  ') : '';
+}
+
+function status(text, kind) {
+  const el = document.getElementById('status');
+  el.textContent = text; el.className = kind || '';
+}
+
+// 4. Handle one chat message.
+function onChat(name, text) {
+  if (busy) return;
+  const want = words()[step].w;
+  const said = norm(text);
+  if (said === norm(want)) {
+    scores[name] = (scores[name] || 0) + 1;
+    fresh = step; step++;
+    status(`✓ ${name}: ${want}`, 'ok');
+    if (step === words().length) return compiled(name);
+    render();
+  } else if (words().slice(step).some(x => norm(x.w) === said)) {
+    // A word from the program, but in the wrong place: compile error!
+    status(`خطأ ترجمة: توقعت "${want}" ← ${name}`, 'err');
+    panel.classList.remove('err'); void panel.offsetWidth; panel.classList.add('err');
+  }
+}
+
+function compiled(name) {
+  busy = true; render();
+  panel.classList.add('win');
+  status(`✔ تمت الترجمة! الناتج: ${programs[prog].out}`, 'ok');
+  setTimeout(() => {
+    panel.classList.remove('win');
+    prog = (prog + 1) % programs.length; step = 0; fresh = -1; busy = false;
+    status(''); render();
+  }, 7000);
+}
+
+// 5. Read new chat messages every second (same chat.json the chat strip uses).
+let lastId = null;
+async function poll() {
+  try {
+    const list = await (await fetch('chat.json?' + Date.now())).json();
+    if (lastId === null) { lastId = list.length ? list[list.length - 1].id : 0; return; }   // skip old messages
+    if (list.length && list[list.length - 1].id < lastId) lastId = 0;                      // reader restarted
+    list.filter(m => m.id > lastId).forEach(m => { lastId = m.id; onChat(m.name, m.text); });
+  } catch (e) {}
+}
+setInterval(poll, 1000); poll();
+
+// Demo mode: plays itself, with an occasional mistake, for testing the look.
+if (p.has('demo')) setInterval(() => {
+  if (busy) return;
+  const ws = words();
+  const wrong = Math.random() < 0.25 && step < ws.length - 1;
+  onChat(['dta7', '4S', '1htop'][Math.floor(Math.random() * 3)], wrong ? ws[ws.length - 1].w : ws[step].w);
+}, 1600);
+
+render();
+</script>
+</body>
+</html>

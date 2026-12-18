@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Chat From The Ring</title>
+<style>
+  /* Chat messages are born at the camera ring and glide out along a curve.
+     Same camera numbers as the ring page: ?x=256&y=817&r=138. Add &green for a test background. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.green { background: #111; }
+  #stage { position: fixed; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  .msg {
+    position: absolute; left: 0; top: 0; white-space: nowrap; direction: rtl; text-align: right;
+    font-family: "Geeza Pro", "Al Nile", sans-serif; font-weight: bold;
+    padding: 6px 18px 8px; border-radius: 14px;
+    background: radial-gradient(ellipse at center, rgba(10,0,30,.75), rgba(10,0,30,0) 75%);
+    will-change: transform, opacity;
+  }
+  .name { display: block; font-size: 22px; color: #ff7be6; letter-spacing: .5px;
+          text-shadow: 0 0 6px #ff4fd8, 0 0 16px #ff4fd8; }
+  .name::before { content: '✦ '; color: #00e5ff; text-shadow: 0 0 8px #00e5ff; }
+  .name, .text { unicode-bidi: plaintext; }
+  .text { display: block; font-size: 36px; color: #f2fdff;
+          text-shadow: 0 0 6px #00e5ff, 0 0 18px #00e5ffaa, 0 0 34px #00e5ff55; }
+  /* little sparks left behind at the ring when a message is born */
+  .spark { position: absolute; width: 6px; height: 6px; border-radius: 50%;
+           background: #fff; box-shadow: 0 0 10px #ff4fd8, 0 0 20px #00e5ff; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+const p = new URLSearchParams(location.search);
+const W = +p.get('w') || 1920, H = +p.get('h') || 1080;
+const CX = +p.get('x') || 256, CY = +p.get('y') || 817, R = +p.get('r') || 138;
+if (p.has('green')) document.body.classList.add('green');
+const stage = document.getElementById('stage');
+stage.style.width = W + 'px'; stage.style.height = H + 'px';
+const fit = () => stage.style.transform = `scale(${innerWidth / W}, ${innerHeight / H})`;
+addEventListener('resize', fit); fit();
+
+// 1. The path: starts at the right edge of the outer ring, curves down to a lane near the bottom.
+const START_X = CX + R * 1.45, LANE_Y = H - 95;
+const VERTICAL = H > W;                       // tall frame: messages rise instead of sliding
+const COL_X = CX + R * 0.2, COL_W = W - COL_X - 40;
+function pathY(x) { return LANE_Y + (CY - LANE_Y) * Math.exp(-(x - START_X) / 160); }
+
+// 2. Messages wait in a queue and leave the ring one at a time, with room between them.
+const queue = [], flying = [];
+let lastId = 0, lastLaunch = 0;
+async function poll() {
+  try {
+    const list = await (await fetch('chat.json?' + Date.now())).json();
+    list.filter(m => m.id > lastId).forEach(m => { lastId = m.id; queue.push(m); });
+  } catch (e) {}
+}
+setInterval(poll, 1000); poll();
+
+// Build a message's element ahead of time (hidden) so we know how wide it is.
+function build(m) {
+  const el = document.createElement('div');
+  el.className = 'msg';
+  const n = document.createElement('span'); n.className = 'name'; n.textContent = m.name;   // textContent: chat can't inject HTML
+  const t = document.createElement('span'); t.className = 'text'; t.textContent = m.text;
+  el.append(n, t);
+  el.style.opacity = 0;
+  stage.appendChild(el);
+  if (VERTICAL) { el.style.whiteSpace = 'normal'; el.style.width = COL_W + 'px'; }
+  m.el = el; m.w = el.offsetWidth; m.h = el.offsetHeight;
+}
+function launch(m) {
+  flying.push({ el: m.el, x: START_X, born: performance.now(), w: m.w, h: m.h, seed: Math.random() * 6 });
+  burst();
+}
+
+function burst() {                       // a few sparks fly off the ring
+  for (let i = 0; i < 10; i++) {
+    const s = document.createElement('div'); s.className = 'spark';
+    stage.appendChild(s);
+    const a = (Math.random() - 0.5) * 1.6, d = 30 + Math.random() * 60;
+    s.animate([
+      { transform: `translate(${START_X}px, ${CY}px) scale(1)`, opacity: 1 },
+      { transform: `translate(${START_X + Math.cos(a) * d}px, ${CY + Math.sin(a) * d}px) scale(0)`, opacity: 0 }
+    ], { duration: 700 + Math.random() * 400, easing: 'ease-out' }).onfinish = () => s.remove();
+  }
+}
+
+// 3. Every frame: move each message along the path, bob gently, fade at the far end.
+const SPEED = H > W ? 1.2 : 2.4;
+function frame(now) {
+  const last = flying[flying.length - 1];
+  // Messages move right, so the new one must fit between the ring and the previous message.
+  if (queue.length && !queue[0].el) build(queue[0]);
+  const roomy = !last || (queue.length && (VERTICAL ? last.x - START_X > last.h + 30
+                                                    : last.x - START_X > queue[0].w + 70));
+  if (queue.length && roomy && now - lastLaunch > 600) { lastLaunch = now; launch(queue.shift()); }
+  // move faster when messages pile up so the chat never falls far behind
+  const speed = SPEED * (1 + Math.min(queue.length, 6) * 0.35);
+
+  for (let i = flying.length - 1; i >= 0; i--) {
+    const f = flying[i];
+    f.x += speed;
+    const age = (now - f.born) / 1000;
+    const grow = Math.min(1, 0.3 + age * 1.6);                         // pops out of the ring
+    const bob = Math.sin(now / 600 + f.seed) * 5;
+    const fadeIn = Math.min(1, age * 2.5);
+    let y, x, fadeOut;
+    if (VERTICAL) {                 // f.x counts distance travelled upward
+      const top = CY - R * 1.5 - (f.x - START_X);
+      y = top - f.h + bob; x = COL_X + Math.sin(now / 900 + f.seed) * 6;
+      fadeOut = Math.min(1, (top - H * 0.5) / 200);
+    } else {
+      y = pathY(f.x) - f.h / 2 + bob; x = f.x;
+      fadeOut = Math.min(1, (W - 20 - f.x) / 260);
+    }
+    f.el.style.opacity = Math.max(0, Math.min(fadeIn, fadeOut));
+    f.el.style.filter = age < 0.5 ? `brightness(${3 - age * 4}) blur(${(0.5 - age) * 6}px)` : '';
+    f.el.style.transform = `translate(${x}px, ${y}px) scale(${grow})`;
+    f.el.style.transformOrigin = '0 50%';
+    if (VERTICAL ? fadeOut <= 0 && age > 1 : f.x > W) { f.el.remove(); flying.splice(i, 1); }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

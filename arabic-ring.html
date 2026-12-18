@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Arabic Ring</title>
+<style>
+  /* Clear background so only the ring shows on stream. Add &green to the URL for a green test background. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.green { background: #111; }
+  canvas { width: 100vw; height: 100vh; display: block; }
+  #start { position: fixed; left: 10px; top: 10px; font: 14px sans-serif; border-radius: 14px; border: 0; padding: 6px 12px; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<button id="start" hidden>Turn on mic</button>
+<script>
+// 1. Settings. The page is the whole 1920x1080 stream frame.
+// Camera circle position comes from the URL: ?x=166&y=946&r=140
+const p = new URLSearchParams(location.search);
+// Frame size: 1920x1080 by default; add &w=1080&h=1920 for a vertical stream.
+const W = +p.get('w') || 1920, H = +p.get('h') || 1080;
+document.getElementById('c').width = W; document.getElementById('c').height = H;
+const CX = +p.get('x') || 960;
+const CY = +p.get('y') || 540;
+const R  = +p.get('r') || 140;
+if (p.has('green')) document.body.classList.add('green');
+
+// Two rings of words. Each phrase repeats until it fills its circle.
+// Words are drawn whole so the Arabic letters stay joined.
+const FONT = '"Geeza Pro", "Al Nile", sans-serif';
+const rings = [
+  { phrase: 'عزام الراشد ✦ مؤسس CAOCAP ومديرها التقني ✦',
+    radius: R * 1.28, size: R * 0.2, speed: 0.0016, hue: 300 },
+  { phrase: 'مهندس مترجمات ✦ علوم الحاسب ✦',
+    radius: R * 1.1, size: R * 0.14, speed: -0.0026, hue: 190 },
+];
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+// 2. Microphone: overall loudness, plus a per-letter level.
+let analyser = null, bins = null;
+async function startMic() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const audio = new AudioContext();
+    analyser = audio.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.75;
+    audio.createMediaStreamSource(stream).connect(analyser);
+    bins = new Uint8Array(analyser.frequencyBinCount);
+    document.getElementById('start').hidden = true;
+  } catch (e) {
+    document.getElementById('start').hidden = false;
+  }
+}
+document.getElementById('start').onclick = startMic;
+startMic();
+
+let loud = 0;          // smoothed overall volume, 0..1
+
+// Code rain: falling columns of code and Arabic letters on their own layer.
+// The layer fades a little each step, which leaves the trails. Add &norain to turn it off.
+const RAIN = !p.has('norain');
+const rainCanvas = document.createElement('canvas');
+rainCanvas.width = W; rainCanvas.height = H;
+const rc = rainCanvas.getContext('2d');
+const GLYPHS = '01{}()<>=;:λ+*/#ابتثجحخدذرسشصضطظعغفقكلمنهوي'.split('');
+const CELL = 26;
+const drops = Array.from({ length: Math.ceil(W / CELL) }, () => Math.random() * -60);
+let lastRain = 0;
+
+// Typing: a small local helper (typing-server.py) says how many ms since your last key press.
+// Typing makes the rain pour; stop typing and it fades away.
+let typing = 0;                 // 0 = idle, 1 = typing
+let idle = 999999;
+setInterval(() => {
+  fetch('http://127.0.0.1:8766').then(r => r.text()).then(v => idle = +v).catch(() => idle = 999999);
+}, 100);
+function stepRain(t) {
+  typing += ((idle < 800 ? 1 : 0) - typing) * (idle < 800 ? 0.3 : 0.03);   // rise fast, fade slowly
+  if (t - lastRain < 90 - typing * 55) return;   // faster steps while typing
+  lastRain = t;
+  rc.globalCompositeOperation = 'destination-out';
+  rc.fillStyle = 'rgba(0,0,0,0.06)';
+  rc.fillRect(0, 0, W, H);
+  rc.globalCompositeOperation = 'source-over';
+  rc.font = `${CELL - 4}px Menlo, ${FONT}`;
+  rc.textAlign = 'center';
+  drops.forEach((y, i) => {
+    const ch = GLYPHS[(Math.random() * GLYPHS.length) | 0];
+    // Same colours as the ring: columns alternate magenta (300) and cyan (190), drifting slowly.
+    const hue = (i % 2 ? 300 : 190) + Math.sin(t / 3000 + i * 0.3) * 40;
+    rc.fillStyle = Math.random() < 0.1 ? `hsl(${hue}, 100%, 88%)` : `hsl(${hue}, 100%, 60%)`;
+    if (Math.random() < 0.4 + typing * 0.6) rc.fillText(ch, i * CELL + CELL / 2, y * CELL);
+    drops[i] = y * CELL > H && Math.random() > 0.975 ? 0 : y + 1 + typing * 1.5;
+  });
+}
+const angles = rings.map(() => 0);
+
+// 3. Every frame: read the sound, spin the rings, draw each word.
+function frame(t) {
+  let level = 0;
+  if (analyser) {
+    analyser.getByteFrequencyData(bins);
+    for (let i = 2; i < 40; i++) level += bins[i];
+    level = level / (38 * 255);
+  }
+  loud += (level - loud) * (level > loud ? 0.4 : 0.06);   // jump up fast, settle slowly
+
+  ctx.clearRect(0, 0, W, H);
+  if (RAIN) {
+    stepRain(t);
+    ctx.globalAlpha = 0.3 + typing * 0.6;    // soft when idle, strong while typing
+    ctx.drawImage(rainCanvas, 0, 0);
+    ctx.globalAlpha = 1;
+    // Cut a hole in the rain over the camera, so the rain falls behind your face.
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    ctx.arc(CX, CY, R * 1.02, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  rings.forEach((ring, k) => {
+    angles[k] += ring.speed * (1 + loud * 6);              // louder = faster
+    drawRing(ring, angles[k], t);
+  });
+  requestAnimationFrame(frame);
+}
+
+// Work out, once per ring, which words go where around the circle.
+// Arabic reads right to left, so each next word sits further anticlockwise.
+function layout(ring) {
+  ctx.font = `bold ${ring.size}px ${FONT}`;
+  const words = ring.phrase.split(' ');
+  const space = ctx.measureText(' ').width * 1.6;
+  const phraseWidth = words.reduce((w, word) => w + ctx.measureText(word).width + space, 0);
+  const circle = 2 * Math.PI * ring.radius;
+  const repeats = Math.max(1, Math.round(circle / phraseWidth));
+  // Grow or shrink the text a little so the words fill the circle without big gaps.
+  const fit = circle / (repeats * phraseWidth);
+  if (Math.abs(fit - 1) > 0.02 && !ring.fitted) {
+    ring.size *= fit;
+    ring.fitted = true;
+    return layout(ring);
+  }
+  const all = [];
+  for (let r = 0; r < repeats; r++) all.push(...words);
+  const total = repeats * phraseWidth;
+  const stretch = circle / total;               // spread evenly so the loop closes neatly
+  let pos = 0;
+  ring.items = all.map(word => {
+    const w = ctx.measureText(word).width;
+    const centre = pos + w / 2;
+    pos += w + space;
+    return { word, a: -(centre * stretch) / ring.radius };
+  });
+}
+rings.forEach(layout);
+
+function drawRing(ring, angle, t) {
+  ctx.save();
+  ctx.translate(CX, CY);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.direction = 'rtl';
+  ring.items.forEach((item, i) => {
+    const a = angle + item.a;
+    // Each word has its own pulse; your voice lifts all of them.
+    const bin = bins ? bins[2 + (i * 3) % 30] / 255 : 0;
+    const shimmer = 0.5 + 0.5 * Math.sin(t / 500 + i * 0.9);
+    const glow = Math.min(1, 0.45 + 0.3 * shimmer + bin * 0.9 + loud * 0.6);
+    const size = ring.size * (1 + bin * 0.25 + loud * 0.15);
+    const radius = ring.radius + bin * R * 0.06;
+
+    ctx.save();
+    ctx.rotate(a);
+    ctx.translate(0, -radius);
+    ctx.font = `bold ${size}px ${FONT}`;
+    const hue = ring.hue + Math.sin(a + t / 3000) * 40;
+    ctx.fillStyle = `hsla(${hue}, 100%, ${55 + glow * 25}%, ${0.35 + glow * 0.65})`;
+    ctx.shadowColor = `hsl(${hue}, 100%, 60%)`;
+    ctx.shadowBlur = 8 + glow * 30;
+    ctx.fillText(item.word, 0, 0);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

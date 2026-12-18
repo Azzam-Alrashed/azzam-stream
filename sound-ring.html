@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Sound Ring</title>
+<style>
+  /* Clear background so only the ring shows on stream. Add ?green to the URL for a green-screen background. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.green { background: #00ff00; }
+  canvas { width: 100vw; height: 100vh; display: block; }
+  #start { position: fixed; inset: 0; margin: auto; width: 200px; height: 50px;
+           font: 16px sans-serif; border-radius: 25px; border: 0; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<button id="start" hidden>Turn on mic</button>
+<script>
+// 1. Settings. The page is the whole 1920x1080 stream frame.
+// Where the camera circle is can be set in the URL: ?x=166&y=941&r=141
+const p = new URLSearchParams(location.search);
+const CX = +p.get('x') || 960;        // circle centre, left to right
+const CY = +p.get('y') || 540;        // circle centre, top to bottom
+const RADIUS = +p.get('r') || 140;    // camera circle radius
+const BARS = 72;                       // number of bars around the circle
+const MAX_BAR = RADIUS * 0.35;         // longest a bar can get when loud
+const SPIN = 0.0015;                   // slow rotation speed
+
+if (location.search.includes('green')) document.body.classList.add('green');
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let analyser = null, data = null;
+const levels = new Array(BARS).fill(0);   // smoothed height of each bar
+let angle = 0;
+
+// 2. Listen to the microphone.
+async function startMic() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const audio = new AudioContext();
+    analyser = audio.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.smoothingTimeConstant = 0.7;
+    audio.createMediaStreamSource(stream).connect(analyser);
+    data = new Uint8Array(analyser.frequencyBinCount);
+    document.getElementById('start').hidden = true;
+  } catch (e) {
+    // Mic blocked or needs a click first: show a button.
+    document.getElementById('start').hidden = false;
+  }
+}
+document.getElementById('start').onclick = startMic;
+startMic();
+
+// 3. Every frame: read the sound, then draw.
+function frame(t) {
+  if (analyser) analyser.getByteFrequencyData(data);
+  for (let i = 0; i < BARS; i++) {
+    // Mirror the voice frequencies so both halves of the ring move together.
+    const k = i < BARS / 2 ? i : BARS - 1 - i;
+    const raw = data ? data[2 + k] / 255 : 0;
+    const idle = 0.06 + 0.04 * Math.sin(t / 400 + i * 0.4);  // gentle motion when quiet
+    const target = Math.max(raw, idle);
+    levels[i] += (target - levels[i]) * (target > levels[i] ? 0.5 : 0.12); // fast up, slow down
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, 1920, 1080);
+  angle += SPIN;
+  ctx.save();
+  ctx.translate(CX, CY);
+  ctx.rotate(angle);
+  ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(4, RADIUS * 0.035);
+  for (let i = 0; i < BARS; i++) {
+    const a = (i / BARS) * Math.PI * 2;
+    const len = RADIUS * 0.03 + levels[i] * MAX_BAR;
+    const hue = 290 - (i < BARS / 2 ? i : BARS - i) / (BARS / 2) * 100; // pink -> blue -> pink
+    ctx.strokeStyle = `hsl(${hue}, 100%, 62%)`;
+    ctx.shadowColor = ctx.strokeStyle;
+    ctx.shadowBlur = 25;
+    ctx.beginPath();
+    const gap = RADIUS * 0.06;
+    ctx.moveTo(Math.cos(a) * (RADIUS + gap), Math.sin(a) * (RADIUS + gap));
+    ctx.lineTo(Math.cos(a) * (RADIUS + gap + len), Math.sin(a) * (RADIUS + gap + len));
+    ctx.stroke();
+  }
+  // Inner white ring that hugs the camera.
+  ctx.shadowColor = '#fff';
+  ctx.shadowBlur = 20;
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = Math.max(3, RADIUS * 0.02);
+  ctx.beginPath();
+  ctx.arc(0, 0, RADIUS, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

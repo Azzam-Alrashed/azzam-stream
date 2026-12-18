@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Combo</title>
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script>
+// Typing fighting-game overlay. Key presses come from typing-server.py (/keys = total key count).
+// URL: w,h = frame size; x,y,r = camera ring center/radius (meter is drawn around it).
+const p = new URLSearchParams(location.search);
+const W = +p.get('w') || 1080, H = +p.get('h') || 1920;
+const TOP = +p.get('top') || 150, BOT = +p.get('bot') || 1250;   // only draw in TikTok's covered areas
+const RX = +p.get('x') || 878, RY = +p.get('y') || 1430, RR = (+p.get('r') || 130) + 22;
+const cv = document.getElementById('c'); cv.width = W; cv.height = H;
+const x = cv.getContext('2d');
+
+const TIERS = [[0, '', ''], [60, 'خارق!', 'SUPER'], [90, 'مدمّر!', 'DEVASTATING'], [120, 'أسطوري!!', 'LEGENDARY']];
+let keys = [], combo = 0, best = 0, score = 0, shown = 0, last = 0, freeze = 0, shake = 0, flash = 0, lastFlash = -1e9;
+let meter = 0, parts = [], nums = [], txt = null, tick = 0, wpm = 0, topW = 0, tier = 0, superT = 0;
+
+const say = (a, b, big, d) => txt = { a, b, big, l: d || 1 };
+function spark(px, py, n, v, c) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = Math.random() * v; parts.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: 1, c: c[i % c.length] }); } }
+function bigFlash(v) { const n = performance.now(); if (n - lastFlash > 10000) { flash = v; lastFlash = n; } }   // max one big flash per 10 s
+
+// One key press = one hit.
+function hit() {
+  const n = performance.now(); keys.push(n);
+  if (n - last > 1200) combo = 0; last = n; combo++; best = Math.max(best, combo);
+  const dmg = Math.round((60 + Math.random() * 40) * (1 + wpm / 60)); score += dmg;
+  const hx = 80 + Math.random() * (RX - RR - 160), hy = BOT + 260 + Math.random() * 380;   // bottom area, left of the ring
+  freeze = Math.max(freeze, 1 + Math.floor(wpm / 50)); shake = Math.max(shake, 3 + wpm / 25);
+  spark(hx, hy, 6 + wpm / 10, 5 + wpm / 15, wpm >= 90 ? ['#ffd23f', '#fff', '#3ff0ff'] : ['#fff', '#ffd23f']);
+  nums.push({ x: hx, y: hy, v: dmg, c: wpm >= 120 ? '#3ff0ff' : wpm >= 60 ? '#ffd23f' : '#fff', l: 1, sz: 34 + Math.min(30, wpm / 4) });
+}
+
+// Ask the helper for the total key count; every increase = that many hits.
+let lastCount = null;
+setInterval(() => {
+  fetch('http://127.0.0.1:8766/keys').then(r => r.text()).then(v => {
+    const c = +v; if (lastCount !== null && c > lastCount) for (let i = 0; i < Math.min(c - lastCount, 10); i++) hit();
+    lastCount = c;
+  }).catch(() => {});
+}, 50);
+if (p.has('demo')) setInterval(hit, 60000 / (+p.get('demo') * 5 || 500));
+
+function outline(t, px, py, fill, stroke, lw) { x.lineWidth = lw; x.strokeStyle = stroke; x.strokeText(t, px, py); x.fillStyle = fill; x.fillText(t, px, py); }
+
+function loop() {
+  tick++; const now = performance.now();
+  keys = keys.filter(k => now - k < 4000);
+  const span = keys.length > 1 ? Math.max(1500, Math.min(4000, now - keys[0])) : 4000;
+  wpm += ((keys.length / 5) * (60000 / span) - wpm) * 0.08; if (now - last > 1500) wpm *= 0.95; topW = Math.max(topW, wpm);
+
+  const nt = TIERS.reduce((a, t, i) => wpm >= t[0] ? i : a, 0);
+  if (nt > tier) { tier = nt; say(TIERS[nt][1], TIERS[nt][2] + ' · ' + TIERS[nt][0] + ' WPM', false, 1.1); shake = 18; spark(W * 0.38, BOT + 330, 90, 16, ['#ffd23f', '#3ff0ff', '#fff']); bigFlash(0.35); }
+  else if (nt < tier && wpm < TIERS[tier][0] - 10) tier = nt;
+
+  if (superT <= 0) {                                   // super charges only while holding 80+ WPM (~15 s)
+    meter = wpm >= 80 ? Math.min(1, meter + 1 / (15 * 60)) : Math.max(0, meter - 0.002);
+    if (meter >= 1) { meter = 0; superT = 1; const s = Math.round(3000 * (1 + wpm / 60)); score += s; shake = 40; bigFlash(0.8); freeze = 25;
+      spark(W * 0.38, BOT + 380, 300, 26, ['#ffd23f', '#3ff0ff', '#c04bff', '#fff']); spark(RX, RY, 120, 18, ['#ffd23f', '#3ff0ff']);
+      nums.push({ x: W * 0.38, y: BOT + 560, v: s, c: '#3ff0ff', l: 1.4, sz: 70 }); say('تمّ!', 'SUPER FINISH', true, 1.4); }
+  } else superT = Math.max(0, superT - 0.006);
+
+  if (freeze > 0) { freeze--; requestAnimationFrame(loop); return; }   // hit-stop: visuals pause, keys still count
+  x.clearRect(0, 0, W, H);
+  x.save(); x.beginPath(); x.rect(0, 0, W, TOP); x.rect(0, BOT, W, H - BOT); x.clip();   // nothing in the safe middle
+  x.save(); x.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= 0.8;
+
+  // Super meter around the camera ring.
+  const hot = meter > .66 ? '#ffd23f' : meter > .33 ? '#ff4bd8' : '#3ff0ff';
+  x.lineWidth = 8; x.strokeStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.arc(RX, RY, RR, 0, 6.283); x.stroke();
+  if (meter > 0 || superT > 0) { x.shadowColor = hot; x.shadowBlur = 12 + meter * 40 + wpm / 4; x.strokeStyle = superT > 0 ? '#fff' : hot; x.lineWidth = 10 + meter * 8;
+    x.beginPath(); x.arc(RX, RY, RR, -1.57, -1.57 + (superT > 0 ? superT : meter) * 6.283); x.stroke(); x.shadowBlur = 0; }
+
+  // WPM under the ring.
+  x.textAlign = 'center'; x.font = 'italic bold 56px Impact, sans-serif';
+  outline(Math.round(wpm), RX, RY + RR + 70, wpm >= 120 ? '#3ff0ff' : wpm >= 60 ? '#ffd23f' : '#fff', '#b0001e', 7);
+  x.font = 'bold 24px Impact, sans-serif'; x.fillStyle = '#ddd'; x.fillText(wpm >= 80 ? 'WPM · SUPER CHARGING' : 'WPM', RX, RY + RR + 98);
+
+  parts.forEach(q => { q.x += q.vx; q.y += q.vy; q.vy += .25; q.l -= .022; x.globalAlpha = Math.max(0, q.l); x.fillStyle = q.c; x.fillRect(q.x, q.y, 6, 6); });
+  parts = parts.filter(q => q.l > 0); if (parts.length > 900) parts.splice(0, parts.length - 900);
+  nums.forEach(n => { x.globalAlpha = Math.max(0, Math.min(1, n.l * 2)); x.font = 'italic bold ' + n.sz + 'px Impact, sans-serif'; outline(n.v, n.x, n.y, n.c, '#b0001e', 6); n.y -= 1.6; n.l -= .025; });
+  nums = nums.filter(n => n.l > 0); if (nums.length > 40) nums.splice(0, nums.length - 40); x.globalAlpha = 1;
+  x.restore();
+
+  // Score, top WPM and best combo, top right just below TikTok's header.
+  shown += (score - shown) * .15; x.textAlign = 'right'; x.font = 'italic bold 58px Impact, sans-serif';
+  outline(String(Math.round(shown)).padStart(7, '0'), W - 30, 78, '#ffd23f', '#b0001e', 7);
+  x.font = 'bold 24px Impact, sans-serif'; x.fillStyle = '#fff'; x.fillText('TOP ' + Math.round(topW) + ' WPM · BEST ' + best + ' HITS', W - 30, 110);
+
+  // Hit counter slides in from the left.
+  if (combo > 1 && now - last < 1200) { x.save(); x.textAlign = 'left'; x.translate(30, BOT + 150); x.rotate(-.05);
+    x.font = 'italic bold 96px Impact, sans-serif'; outline(combo, 0, 0, '#ffd23f', '#b0001e', 9);
+    x.font = 'italic bold 40px Impact, sans-serif'; outline('HITS', 0, 44, '#fff', '#b0001e', 6); x.restore(); }
+  else if (now - last >= 1200) combo = 0;
+
+  // Big callouts.
+  if (txt) { const k = 1 - Math.min(1, txt.l), s = k < .1 ? 3 - k * 20 : 1; x.save(); x.textAlign = 'center'; x.translate(W * 0.38, txt.big ? BOT + 400 : BOT + 330); x.scale(s, s); x.globalAlpha = Math.min(1, txt.l * 2); x.rotate(-.04);
+    x.font = (txt.big ? 'bold 200px' : 'bold 100px') + ' "Geeza Pro", sans-serif'; outline(txt.a, 0, 0, '#ffd23f', '#b0001e', txt.big ? 16 : 10);
+    x.font = 'italic bold ' + (txt.big ? 60 : 38) + 'px Impact, sans-serif'; x.fillStyle = '#3ff0ff'; x.fillText(txt.b, 0, txt.big ? 80 : 50); x.restore();
+    txt.l -= .012; if (txt.l <= 0) txt = null; }
+
+  if (flash > 0) { x.fillStyle = 'rgba(255,255,255,' + flash + ')'; x.fillRect(0, 0, W, H); flash *= .8; if (flash < .02) flash = 0; }
+  x.restore();
+  requestAnimationFrame(loop);
+}
+loop();
+</script></body></html>
