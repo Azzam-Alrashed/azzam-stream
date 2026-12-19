@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Stream</title>
+<style>
+  html, body { margin: 0; width: 1080px; height: 1920px; background: transparent; overflow: hidden; }
+  iframe { position: absolute; inset: 0; width: 1080px; height: 1920px; border: 0; background: transparent; }
+</style></head>
+<body>
+<!-- All overlays in one Link source: same-origin frames share one renderer process, which saves RAM.
+     Waves skips its top band and cuts a hole at the camera circle, so it can sit in front of the camera.
+     Order = bottom to top. -->
+<iframe allowtransparency="true" allow="microphone" src="waves.html?w=1080&h=1920&top=150&bot=1250&notop=1&hx=878&hy=1490&hr=132&v=7"></iframe>
+<iframe allowtransparency="true" src="ticker.html?x=316&y=1600&r=215&w=1080&h=1920"></iframe>
+<iframe allowtransparency="true" allow="microphone" src="arabic-ring.html?x=878&y=1490&r=130&w=1080&h=1920"></iframe>
+<iframe allowtransparency="true" src="combo.html?w=1080&h=1920&x=878&y=1490&r=130"></iframe>
+</body></html>

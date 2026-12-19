@@ -28,6 +28,10 @@ window.requestAnimationFrame = cb => _raf(function step(t) {
 const p = new URLSearchParams(location.search);
 const W = +p.get('w') || 1080, H = +p.get('h') || 1920;
 const TOP = +p.get('top') || 150, BOT = +p.get('bot') || 1250;
+// Optional, for when waves sit in front of other sources (stream.html):
+// notop = skip the top band; hx,hy,hr = cut a see-through hole (the camera circle).
+const NO_TOP = p.has('notop');
+const HOLE_X = +p.get('hx') || 0, HOLE_Y = +p.get('hy') || 0, HOLE_R = +p.get('hr') || 0;
 const canvas = document.getElementById('c');
 canvas.width = W; canvas.height = H;
 const ctx = canvas.getContext('2d');
@@ -183,9 +187,15 @@ function frame(t) {
   listen();
   phase += 16 * (1 + loud * 5) * FS;        // the waves' own clock runs faster while you talk
   ctx.clearRect(0, 0, W, H);
-  band(0, TOP, 'bottom', phase);
+  if (!NO_TOP) band(0, TOP, 'bottom', phase);
   band(BOT, H, 'top', phase);
   drawSea();
+  if (HOLE_R) {                              // see-through circle, so the camera shows when waves sit in front of it
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath(); ctx.arc(HOLE_X, HOLE_Y, HOLE_R, 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
