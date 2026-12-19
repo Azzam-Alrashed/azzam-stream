@@ -42,7 +42,7 @@ setInterval(() => {
 if (p.has('demo')) setInterval(hit, 60000 / (+p.get('demo') * 5 || 500));
 
 // Stream stats strip (from the chat reader's stats.json), in the gap under Claude, left of the ring.
-const SY = +p.get('sy') || 1222;   // black gap between Claude window and waves
+const SY = +p.get('sy') || 1228;   // black gap between Claude window and waves
 let stats = null;
 setInterval(() => fetch('stats.json?' + Date.now()).then(r => r.json()).then(v => stats = v).catch(() => {}), 2000);
 const fmt = n => n >= 10000 ? (n / 1000).toFixed(1) + 'K' : String(n);
@@ -59,28 +59,38 @@ function icon(kind, cx, cy, c) {
   if (kind === 'gift') { x.strokeRect(cx - 9, cy - 3, 18, 12); x.strokeRect(cx - 10, cy - 7, 20, 4); x.beginPath(); x.moveTo(cx, cy - 7); x.lineTo(cx, cy + 9); x.stroke(); }
   x.restore();
 }
+const prevVal = {}, popAt = {};
 function drawStats() {
   if (!stats) return;
-  const secs = Math.max(0, Math.floor((Date.now() - stats.start) / 1000));
-  const time = String(Math.floor(secs / 3600)).padStart(2, '0') + ':' + String(Math.floor(secs / 60) % 60).padStart(2, '0');
-  const chips = [['live', 'مباشر ' + arNum(time), 1, '#ff3b5c'], ['eye', arNum(stats.viewers), 1, '#3ff0ff'],
-                 ['join', arNum(stats.joins), stats.joins, '#c04bff'], ['heart', '+' + arNum(stats.follows), stats.follows, '#ff6bd5'],
-                 ['like', arNum(fmt(stats.likes)), stats.likes, '#ff6bd5'], ['chat', arNum(stats.chats), stats.chats, '#9fe9ff'],
-                 ['gift', arNum(stats.gifts), stats.gifts, '#ffd23f']].filter(c => c[2]);
+  const now = Date.now(), secs = Math.max(0, Math.floor((now - stats.start) / 1000)), m = Math.floor(secs / 60);
+  const time = m < 60 ? arNum(m) + ' د' : arNum(Math.floor(m / 60)) + ' س ' + arNum(m % 60) + ' د';   // "14 min" / "1 h 5 min"
+  const chips = [['live', 'مباشر ' + time, 1, '#ff3b5c', 0], ['eye', arNum(stats.viewers), 1, '#3ff0ff', stats.viewers],
+                 ['join', arNum(stats.joins), stats.joins, '#c04bff', stats.joins], ['heart', '+' + arNum(stats.follows), stats.follows, '#ff6bd5', stats.follows],
+                 ['like', arNum(fmt(stats.likes)), stats.likes, '#ff6bd5', stats.likes], ['chat', arNum(stats.chats), stats.chats, '#9fe9ff', stats.chats],
+                 ['gift', arNum(stats.gifts), stats.gifts, '#ffd23f', stats.gifts]].filter(c => c[2]);
   x.save(); x.font = '32px "Geeza Pro", sans-serif'; x.textBaseline = 'middle';
-  const h = 60, gap = 12, pad = 20, iw = 34, span = (+p.get('sw') || W - 68);   // fill the gap edge to edge
-  const base = chips.map(c => x.measureText(c[1]).width + pad * 2 + iw);
-  const extra = Math.max(0, (span - base.reduce((a, w) => a + w, 0) - gap * (chips.length - 1)) / chips.length);
-  const widths = base.map(w => w + extra);
-  let px = 34 + widths.reduce((a, w) => a + w + gap, -gap);       // right edge of the row (row starts at x=34)
+  const h = 58, gap = 14, pad = 22, iw = 40;
+  const widths = chips.map(c => x.measureText(c[1]).width + pad * 2 + iw);   // sized to content
+  let px = 34 + widths.reduce((a, w) => a + w + gap, -gap);
   chips.forEach((c, i) => {
-    const w = widths[i], x0 = px - w;
-    x.fillStyle = 'rgba(255,255,255,.16)'; x.strokeStyle = 'rgba(255,255,255,.38)'; x.lineWidth = 2.5;
-    x.beginPath(); x.roundRect(x0, SY - h / 2, w, h, 16); x.fill(); x.stroke();
-    const ix = x0 + w / 2 + (x.measureText(c[1]).width + iw) / 2 - 10;   // icon + number centered in the chip                                   // icon on the right side of the chip (RTL)
-    if (c[0] === 'live') { x.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(tick * 0.06)); x.fillStyle = c[3]; x.beginPath(); x.arc(ix, SY, 8, 0, 6.283); x.fill(); x.globalAlpha = 1; }
-    else icon(c[0], ix, SY, c[3]);
-    x.fillStyle = '#fff'; x.textAlign = 'right'; x.fillText(c[1], ix - 22, SY + 2);
+    const [kind, text, , col, val] = c;
+    if (prevVal[kind] !== undefined && +val > +prevVal[kind]) popAt[kind] = now;   // number went up -> pop
+    prevVal[kind] = val;
+    const pop = popAt[kind] ? Math.max(0, 1 - (now - popAt[kind]) / 900) : 0;
+    const w = widths[i], x0 = px - w, sc = 1 + 0.18 * pop * Math.sin(pop * Math.PI);
+    x.save(); x.translate(x0 + w / 2, SY); x.scale(sc, sc); x.translate(-(x0 + w / 2), -SY);
+    x.fillStyle = 'rgba(10,10,20,.72)'; x.beginPath(); x.roundRect(x0, SY - h / 2, w, h, 18); x.fill();
+    const g = x.createLinearGradient(x0, 0, x0 + w, 0); g.addColorStop(0, '#c04bff'); g.addColorStop(1, '#3ff0ff');   // ring colors
+    x.shadowColor = pop ? col : '#3ff0ff'; x.shadowBlur = 6 + pop * 30; x.strokeStyle = pop ? col : g; x.lineWidth = 2 + pop * 2; x.stroke(); x.shadowBlur = 0;
+    const ix = x0 + w - pad - 14;
+    x.save(); x.translate(ix, SY); x.scale(1.4, 1.4);
+    if (kind === 'live') { const beat = 1 - (now % 1000) / 1000; x.fillStyle = col; x.globalAlpha = 0.4 + 0.6 * beat; x.beginPath(); x.arc(0, 0, 6, 0, 6.283); x.fill();
+      x.globalAlpha = 0.5 * beat; x.strokeStyle = col; x.lineWidth = 1.5; x.beginPath(); x.arc(0, 0, 6 + (1 - beat) * 6, 0, 6.283); x.stroke(); }   // ticks every second
+    else icon(kind, 0, 0, col);
+    x.restore();
+    if (pop) { x.shadowColor = col; x.shadowBlur = 20 * pop; }
+    x.fillStyle = '#fff'; x.textAlign = 'right'; x.fillText(text, ix - 26, SY + 2);
+    x.restore();
     px = x0 - gap;
   });
   x.restore();
