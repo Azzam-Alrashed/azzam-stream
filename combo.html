@@ -67,18 +67,20 @@ function drawStats() {
                  ['join', arNum(stats.joins), stats.joins, '#c04bff'], ['heart', '+' + arNum(stats.follows), stats.follows, '#ff6bd5'],
                  ['like', arNum(fmt(stats.likes)), stats.likes, '#ff6bd5'], ['chat', arNum(stats.chats), stats.chats, '#9fe9ff'],
                  ['gift', arNum(stats.gifts), stats.gifts, '#ffd23f']].filter(c => c[2]);
-  x.save(); x.font = '26px "Geeza Pro", sans-serif'; x.textBaseline = 'middle';
-  const h = 50, gap = 12, pad = 18, iw = 30;
-  const widths = chips.map(c => x.measureText(c[1]).width + pad * 2 + iw);
+  x.save(); x.font = '32px "Geeza Pro", sans-serif'; x.textBaseline = 'middle';
+  const h = 60, gap = 12, pad = 20, iw = 34, span = (+p.get('sw') || W - 68);   // fill the gap edge to edge
+  const base = chips.map(c => x.measureText(c[1]).width + pad * 2 + iw);
+  const extra = Math.max(0, (span - base.reduce((a, w) => a + w, 0) - gap * (chips.length - 1)) / chips.length);
+  const widths = base.map(w => w + extra);
   let px = 34 + widths.reduce((a, w) => a + w + gap, -gap);       // right edge of the row (row starts at x=34)
   chips.forEach((c, i) => {
     const w = widths[i], x0 = px - w;
-    x.fillStyle = 'rgba(255,255,255,.07)'; x.strokeStyle = 'rgba(255,255,255,.16)'; x.lineWidth = 2;
+    x.fillStyle = 'rgba(255,255,255,.16)'; x.strokeStyle = 'rgba(255,255,255,.38)'; x.lineWidth = 2.5;
     x.beginPath(); x.roundRect(x0, SY - h / 2, w, h, 16); x.fill(); x.stroke();
-    const ix = x0 + w - pad - 10;                                   // icon on the right side of the chip (RTL)
-    if (c[0] === 'live') { x.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(tick * 0.06)); x.fillStyle = c[3]; x.beginPath(); x.arc(ix, SY, 7, 0, 6.283); x.fill(); x.globalAlpha = 1; }
+    const ix = x0 + w / 2 + (x.measureText(c[1]).width + iw) / 2 - 10;   // icon + number centered in the chip                                   // icon on the right side of the chip (RTL)
+    if (c[0] === 'live') { x.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(tick * 0.06)); x.fillStyle = c[3]; x.beginPath(); x.arc(ix, SY, 8, 0, 6.283); x.fill(); x.globalAlpha = 1; }
     else icon(c[0], ix, SY, c[3]);
-    x.fillStyle = '#fff'; x.textAlign = 'right'; x.fillText(c[1], ix - 20, SY + 2);
+    x.fillStyle = '#fff'; x.textAlign = 'right'; x.fillText(c[1], ix - 22, SY + 2);
     px = x0 - gap;
   });
   x.restore();
