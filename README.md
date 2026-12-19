@@ -4,6 +4,8 @@ Browser-source overlays for TikTok live streams: animated rings, waves, a chat t
 
 **Setup guide:** https://azzam-alrashed.github.io/azzam-stream/
 
+🌹 **Like it?** It's free. You can support it by sending a gift on my TikTok live: [@azzam_dev](https://www.tiktok.com/@azzam_dev/live)
+
 ![Overlays in action: typing combo, stats chips, Arabic ring and waves](demo.gif)
 
 ## Pieces

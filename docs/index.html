@@ -121,7 +121,11 @@
   .tiktok h2 span { background: linear-gradient(90deg, #25f4ee, #fe2c55); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .tiktok p { margin: 0; color: var(--dim); }
   .tiktok .ar { font-size: 16px; margin-top: 10px; color: var(--text); opacity: .85; }
-  .tiktok .btn { white-space: nowrap; padding: 16px 28px; font-size: 17px; }
+  .tiktok .btn { white-space: nowrap; padding: 16px 28px; font-size: 17px; justify-content: center; }
+  .tiktok .ctas { display: grid; gap: 10px; justify-items: stretch; max-width: 280px; }
+  .tiktok .ctas small { color: var(--dim); font-size: 13px; text-align: center; line-height: 1.4; }
+  .btn.tip { border: 1px solid rgba(255,63,164,.5); color: var(--text); background: rgba(255,63,164,.1); }
+  .btn.tip:hover { background: rgba(255,63,164,.2); box-shadow: 0 10px 30px -12px var(--pink); }
 
   footer { padding: 36px 0 56px; color: var(--dim); font-size: 14px; border-top: 1px solid var(--line); }
   footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
@@ -282,7 +286,11 @@ cd chat &amp;&amp; while true; do node reader.js YOUR_USERNAME; sleep 5; done</c
         <p>I build these overlays, and much more, live on TikTok: programming and AI, coded from scratch on stream. Come say hi, ask questions in chat and watch the combo meter go wild.</p>
         <p class="ar" dir="rtl">برمجة وذكاء اصطناعي — بث مباشر على تيك توك</p>
       </div>
-      <a class="btn tt" href="https://www.tiktok.com/@azzam_dev" target="_blank" rel="noopener">Follow on TikTok</a>
+      <div class="ctas">
+        <a class="btn tt" href="https://www.tiktok.com/@azzam_dev" target="_blank" rel="noopener">Follow on TikTok</a>
+        <a class="btn tip" href="https://www.tiktok.com/@azzam_dev/live" target="_blank" rel="noopener">🌹 Send a gift on my live</a>
+        <small>Free and open source. If it helped you, a rose on my live keeps it going.</small>
+      </div>
     </div>
   </div>
 </section>
