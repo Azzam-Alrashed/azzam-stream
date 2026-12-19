@@ -79,9 +79,8 @@ function drawStats() {
     const pop = popAt[kind] ? Math.max(0, 1 - (now - popAt[kind]) / 900) : 0;
     const w = widths[i], x0 = px - w, sc = 1 + 0.18 * pop * Math.sin(pop * Math.PI);
     x.save(); x.translate(x0 + w / 2, SY); x.scale(sc, sc); x.translate(-(x0 + w / 2), -SY);
-    x.fillStyle = 'rgba(10,10,20,.72)'; x.beginPath(); x.roundRect(x0, SY - h / 2, w, h, 18); x.fill();
-    const g = x.createLinearGradient(x0, 0, x0 + w, 0); g.addColorStop(0, '#c04bff'); g.addColorStop(1, '#3ff0ff');   // ring colors
-    x.shadowColor = pop ? col : '#3ff0ff'; x.shadowBlur = 6 + pop * 30; x.strokeStyle = pop ? col : g; x.lineWidth = 2 + pop * 2; x.stroke(); x.shadowBlur = 0;
+    x.fillStyle = 'rgba(255,255,255,.16)'; x.beginPath(); x.roundRect(x0, SY - h / 2, w, h, 18); x.fill();   // glass button look
+    x.shadowColor = col; x.shadowBlur = pop * 30; x.strokeStyle = pop ? col : 'rgba(255,255,255,.38)'; x.lineWidth = 2.5 + pop * 2; x.stroke(); x.shadowBlur = 0;
     const ix = x0 + w - pad - 14;
     x.save(); x.translate(ix, SY); x.scale(1.4, 1.4);
     if (kind === 'live') { const beat = 1 - (now % 1000) / 1000; x.fillStyle = col; x.globalAlpha = 0.4 + 0.6 * beat; x.beginPath(); x.arc(0, 0, 6, 0, 6.283); x.fill();
