@@ -4,335 +4,499 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>azzam-stream — live overlays for TikTok LIVE Studio</title>
-<meta name="description" content="Free, open-source animated overlays for TikTok LIVE: typing combo, live stats, an Arabic letter ring and voice-reactive waves. Set up in 10 minutes.">
+<meta name="description" content="The overlays I built live on TikTok: a typing combo, live stats, an Arabic letter ring and voice-reactive waves. Free and open source.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Kufi+Arabic:wght@400;700&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --bg: #06060a; --panel: rgba(20,20,30,.72); --panel-solid: #12121a; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.14);
-    --text: #f1f1f6; --dim: #a1a1b3; --pink: #ff3fa4; --cyan: #3ff0ff; --gold: #ffd23f; --violet: #8b7bff; --green: #5bff8a;
-  }
+  :root { --bg: #050505; --text: #d9d7d2; --meta: #8d8a83; --line: #1f1f1f;
+    --cyan: #3ff0ff; --violet: #a855f7; --pink: #ff4d6d; --yellow: #ffd23f; --red: #b0001e;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, monospace; --ar: "Noto Kufi Arabic", "Geeza Pro", sans-serif;
+    --arcade: Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Black", sans-serif; }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.65 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, sans-serif;
-    -webkit-font-smoothing: antialiased; overflow-x: hidden; }
-  a { color: var(--cyan); text-decoration-color: rgba(63,240,255,.35); text-underline-offset: 3px; }
-  ::selection { background: var(--pink); color: #000; }
-  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; position: relative; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; overflow-x: hidden; }
+  a { color: inherit; text-decoration-color: #3ff0ff88; text-underline-offset: 3px; }
+  a:hover { text-decoration-color: var(--cyan); }
+  :focus-visible { outline: 2px solid var(--yellow); outline-offset: 3px; }
+  code, pre, nav, footer, .mono { font-family: var(--mono); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  .col { max-width: 760px; }
 
-  /* Background: soft neon glows plus the waves canvas behind the hero */
-  .bg { position: fixed; inset: 0; z-index: -1; pointer-events: none;
-    background: radial-gradient(900px 500px at 85% -10%, rgba(255,63,164,.16), transparent 60%),
-                radial-gradient(800px 500px at -10% 20%, rgba(63,240,255,.10), transparent 60%), var(--bg); }
-  #waves { position: absolute; left: 0; right: 0; top: 0; height: 760px; width: 100%; z-index: -1; opacity: .5;
-    -webkit-mask-image: linear-gradient(#000 40%, transparent); mask-image: linear-gradient(#000 40%, transparent); }
+  nav { display: flex; justify-content: space-between; padding: 22px 0; font-size: 13px; color: var(--meta); }
+  nav a { text-decoration: none; margin-left: 20px; padding: 6px 0; }
+  nav a:hover { color: var(--text); }
+  nav .me { color: var(--text); margin: 0; }
 
-  nav { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
-    background: rgba(6,6,10,.6); border-bottom: 1px solid var(--line); }
-  nav .wrap { display: flex; justify-content: space-between; align-items: center; height: 64px; }
-  .logo { font-weight: 800; letter-spacing: .2px; display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; }
-  .logo i { width: 22px; height: 22px; border-radius: 50%; border: 3px solid transparent;
-    background: conic-gradient(var(--pink), var(--cyan), var(--gold), var(--pink)) border-box;
-    -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
-    animation: spin 6s linear infinite; }
-  .logo span { color: var(--pink); }
-  @keyframes spin { to { transform: rotate(1turn); } }
-  nav .links { display: flex; gap: 22px; align-items: center; font-size: 15px; }
-  nav .links a { color: var(--dim); text-decoration: none; }
-  nav .links a:hover { color: var(--text); }
-  nav .links a.cta { color: #000; background: linear-gradient(90deg, #25f4ee, #fe2c55); padding: 7px 14px; border-radius: 999px; font-weight: 700; }
+  /* Hero: notes on the left, the stream on the right */
+  .hero { display: grid; grid-template-columns: 1fr 336px; gap: 64px; align-items: center; min-height: calc(100vh - 67px); padding: 0 0 40px; }
+  h1 { font-size: clamp(40px, 6.2vw, 68px); line-height: 1.02; letter-spacing: -.035em; font-weight: 700; color: #f2f2f2; margin: 0 0 20px; }
+  /* same lettering as the hit counter on stream */
+  h1 .live { font: italic 400 1.12em/1 var(--arcade); letter-spacing: 0; color: var(--yellow); -webkit-text-stroke: .11em var(--red); paint-order: stroke fill;
+    display: inline-block; transform: rotate(-3deg); padding: 0 .08em; }
+  .hud { font: 12px/1.9 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--meta); margin: 0 0 26px; }
+  .hud i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--pink); margin-right: 8px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .hero p { margin: 0 0 14px; max-width: 470px; }
+  .hero .cta { margin-top: 30px; display: flex; align-items: center; gap: 22px; flex-wrap: wrap; font: 14px var(--mono); }
+  .btn { background: var(--yellow); color: #000; font-weight: 700; text-decoration: none; padding: 12px 18px; box-shadow: 4px 4px 0 var(--red); transition: transform .08s, box-shadow .08s; }
+  .btn:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--red); }
+  .btn:active { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--red); }
+  .phone { aspect-ratio: 9/16; border: 1px solid #2e2e2e; border-radius: 26px; background: #000; position: relative; overflow: hidden; cursor: pointer; touch-action: manipulation;
+    box-shadow: 0 0 0 6px #0c0c0c, 0 0 0 7px #1c1c1c; }
+  .phone canvas { width: 100%; height: 100%; display: block; }
+  .hero .hint { text-align: center; font: 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--meta); margin: 20px 0 0; min-height: 1.6em; }
+  .hint b { color: var(--yellow); font-weight: 400; }
 
-  .hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; padding: 88px 0 96px; }
-  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line2);
-    background: var(--panel); font-size: 13px; color: var(--dim); margin-bottom: 22px; }
-  .pill b { width: 8px; height: 8px; border-radius: 50%; background: #fe2c55; box-shadow: 0 0 10px #fe2c55; animation: pulse 1.6s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: .35; } }
-  h1 { font-size: clamp(40px, 6vw, 66px); line-height: 1.02; margin: 0 0 20px; letter-spacing: -2px; font-weight: 850; }
-  h1 em { font-style: normal; background: linear-gradient(90deg, var(--pink), var(--violet) 50%, var(--cyan)); background-size: 200% auto;
-    -webkit-background-clip: text; background-clip: text; color: transparent; animation: sheen 6s linear infinite; }
-  @keyframes sheen { to { background-position: 200% center; } }
-  .lead { color: var(--dim); font-size: 19px; margin: 0 0 32px; max-width: 520px; }
-  .btns { display: flex; gap: 12px; flex-wrap: wrap; }
-  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 24px; border-radius: 14px; font-weight: 700; text-decoration: none; font-size: 16px;
-    transition: transform .15s ease, box-shadow .2s ease, filter .2s; }
-  .btn:hover { transform: translateY(-2px); }
-  .btn.primary { background: var(--text); color: #000; box-shadow: 0 8px 30px -10px rgba(255,255,255,.4); }
-  .btn.tt { background: linear-gradient(90deg, #25f4ee, #fe2c55); color: #000; box-shadow: 0 8px 30px -8px rgba(254,44,85,.55); }
-  .btn.tt:hover { box-shadow: 0 12px 40px -8px rgba(254,44,85,.8); }
-  .stats { display: flex; gap: 28px; margin-top: 36px; color: var(--dim); font-size: 14px; flex-wrap: wrap; }
-  .stats b { display: block; color: var(--text); font-size: 22px; letter-spacing: -.5px; }
+  /* Arabic ribbon: one letter lights up per key press */
+  .ribbon { overflow: hidden; border-block: 1px solid var(--line); padding: 10px 0; }
+  .ribbon div { font: 700 clamp(48px, 8vw, 96px)/1.3 var(--ar); color: transparent; -webkit-text-stroke: 1px #3ff0ff99; white-space: nowrap;
+    width: max-content; animation: slide 80s linear infinite; }
+  .ribbon span { transition: color .7s, -webkit-text-stroke-color .7s; }
+  .ribbon span.hit { color: var(--yellow); -webkit-text-stroke-color: var(--yellow); transition: none; }
+  @keyframes slide { from { transform: translateX(-50%); } to { transform: translateX(0); } }
 
-  .demo { position: relative; border-radius: 22px; padding: 2px; background: linear-gradient(135deg, var(--pink), var(--violet), var(--cyan));
-    box-shadow: 0 30px 90px -30px rgba(255,63,164,.6), 0 0 0 1px var(--line); transform: perspective(1200px) rotateY(-6deg) rotateX(3deg);
-    transition: transform .5s ease; }
-  .demo:hover { transform: none; }
-  .demo img { display: block; width: 100%; height: auto; border-radius: 20px; background: #000; }
-  .demo .live { position: absolute; top: 14px; left: 14px; background: #fe2c55; color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .6px;
-    padding: 3px 9px; border-radius: 6px; }
+  .demo { margin: 80px 0 0; display: grid; grid-template-columns: minmax(0, 540px) 1fr; gap: 28px; align-items: end; }
+  .demo img { display: block; width: 100%; height: auto; background: #0a0a0a; box-shadow: 0 0 0 1px #222; }
+  .demo figcaption { font: 12px/1.7 var(--mono); color: var(--meta); padding-bottom: 2px; }
+  .demo figcaption::before { content: ""; display: block; width: 28px; border-top: 2px solid var(--pink); margin-bottom: 12px; }
 
-  section { padding: 96px 0; }
-  .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; color: var(--pink); margin: 0 0 10px; }
-  h2 { font-size: clamp(30px, 4vw, 42px); line-height: 1.1; margin: 0 0 12px; letter-spacing: -1px; }
-  .sub { color: var(--dim); margin: 0 0 44px; max-width: 600px; }
+  h2 { font-size: 30px; line-height: 1.15; letter-spacing: -.02em; color: #f2f2f2; font-weight: 700; margin: 104px 0 22px; padding-top: 26px; border-top: 1px solid var(--line); scroll-margin-top: 12px; }
+  p { margin: 0 0 12px; }
 
-  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-  .feature { --c: var(--cyan); position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 24px;
-    backdrop-filter: blur(8px); transition: transform .2s ease, border-color .2s, box-shadow .2s; overflow: hidden; }
-  .feature::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg, transparent, var(--c), transparent); opacity: .7; }
-  .feature:hover { transform: translateY(-4px); border-color: var(--line2); box-shadow: 0 20px 50px -25px var(--c); }
-  .feature .ico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; margin-bottom: 14px;
-    background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
-  .feature b { display: block; margin-bottom: 6px; font-size: 17px; }
-  .feature p { margin: 0; color: var(--dim); font-size: 15px; }
+  .parts { width: 100%; border-collapse: collapse; }
+  .parts td { padding: 14px 16px 14px 0; border-top: 1px dashed #2a2a2a; vertical-align: top; }
+  .parts tr:first-child td { border-top: 0; }
+  .parts td:first-child { font: 14px/1.9 var(--mono); white-space: nowrap; width: 1%; padding-right: 32px; }
+  .parts td:last-child { color: #c4c1ba; }
+  .parts .tag { color: var(--pink); font-size: 12px; margin-left: 6px; }
 
-  ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 0; display: grid; gap: 16px; }
-  ol.steps > li { counter-increment: s; position: relative; padding: 26px 28px 22px 92px; background: var(--panel); border: 1px solid var(--line);
-    border-radius: 18px; backdrop-filter: blur(8px); }
-  ol.steps > li::before { content: counter(s, decimal-leading-zero); position: absolute; left: 26px; top: 24px; font-weight: 850; font-size: 26px;
-    letter-spacing: -1px; background: linear-gradient(180deg, var(--gold), #ff8a3f); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  ol.steps h3 { margin: 0 0 6px; font-size: 20px; letter-spacing: -.3px; }
-  ol.steps p { margin: 0 0 10px; color: var(--dim); }
-  ol.steps p:last-child { margin-bottom: 0; }
+  .step { display: grid; grid-template-columns: 72px 1fr; margin-top: 48px; }
+  .step .n { font: 700 56px/1 var(--mono); color: transparent; -webkit-text-stroke: 1px #6a6a6a; }
+  .step h3 { font-size: 20px; color: #f2f2f2; margin: 4px 0 8px; letter-spacing: -.01em; }
+  .step > div { min-width: 0; }
+
   .code { position: relative; margin: 12px 0; }
-  pre { background: #050508; border: 1px solid var(--line2); border-radius: 12px; padding: 16px 18px; padding-right: 76px; overflow-x: auto; margin: 0; }
-  code { font: 14px/1.55 ui-monospace, "SF Mono", Menlo, monospace; color: #e8e8f0; }
-  pre .c { color: #6c6c82; }
-  .copy { position: absolute; top: 10px; right: 10px; background: var(--panel-solid); border: 1px solid var(--line2); color: var(--dim); font: 600 12px/1 inherit;
-    padding: 7px 10px; border-radius: 8px; cursor: pointer; }
-  .copy:hover { color: var(--text); }
-  .copy.ok { color: var(--green); border-color: var(--green); }
-  pre code { background: none; border: 0; padding: 0; font-size: 14px; }
-  p code, td code { background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 13.5px; }
-  .note { display: flex; gap: 10px; border: 1px solid rgba(255,210,63,.25); padding: 12px 16px; background: rgba(255,210,63,.06); border-radius: 12px;
-    color: #eee3b8; font-size: 15px; margin: 14px 0 0; }
-  .table { border: 1px solid var(--line2); border-radius: 12px; overflow: hidden; margin: 12px 0; }
-  table { width: 100%; border-collapse: collapse; font-size: 15px; }
-  td code { overflow-wrap: anywhere; }
-  td, th { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  tr:last-child td, tr:last-child th { border-bottom: 0; }
-  th { color: var(--dim); font-weight: 600; width: 34%; background: rgba(255,255,255,.02); }
+  pre { background: #0a0a0a; border: 1px solid var(--line); border-left: 2px solid var(--cyan); padding: 12px 80px 12px 16px; overflow-x: auto; margin: 0; }
+  code { font-size: 13.5px; }
+  pre .cmd::before { content: "$ "; color: #6a6a6a; }
+  pre .c { color: #8a867e; }
+  p code, td code { background: #151515; padding: 1px 5px; font-size: 13px; }
+  .copy { position: absolute; top: 8px; right: 8px; background: #0a0a0a; border: 1px solid #333; color: #a5a29b; font: 12px var(--mono); padding: 5px 10px; cursor: pointer; }
+  .copy:hover { color: var(--text); border-color: #555; }
+  .copy.ok { color: var(--cyan); border-color: var(--cyan); }
+  .set { width: 100%; border-collapse: collapse; font-size: 15px; margin: 12px 0; }
+  .set td, .set th { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .set th { color: var(--meta); font: 13px/1.9 var(--mono); width: 36%; }
+  .set td code { overflow-wrap: anywhere; }
+  .aside { border-left: 2px solid var(--yellow); padding-left: 14px; color: #c4c1ba; }
 
-  .tiktok { position: relative; display: grid; grid-template-columns: auto 1fr auto; gap: 32px; align-items: center; overflow: hidden;
-    background: radial-gradient(circle at 8% 50%, rgba(37,244,238,.2), transparent 40%),
-                radial-gradient(circle at 92% 50%, rgba(254,44,85,.22), transparent 40%), var(--panel-solid);
-    border: 1px solid var(--line2); border-radius: 28px; padding: 44px; }
-  .tiktok .icon { width: 96px; height: 96px; border-radius: 26px; background: #000; display: grid; place-items: center;
-    box-shadow: 0 0 0 1px var(--line2), 0 20px 50px -20px #fe2c55; animation: bob 4s ease-in-out infinite; }
-  @keyframes bob { 50% { transform: translateY(-6px) rotate(-3deg); } }
-  .tiktok h2 { font-size: clamp(26px, 3.4vw, 34px); margin-bottom: 8px; }
-  .tiktok h2 span { background: linear-gradient(90deg, #25f4ee, #fe2c55); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .tiktok p { margin: 0; color: var(--dim); }
-  .tiktok .ar { font-size: 16px; margin-top: 10px; color: var(--text); opacity: .85; }
-  .tiktok .btn { white-space: nowrap; padding: 16px 28px; font-size: 17px; justify-content: center; }
-  .tiktok .ctas { display: grid; gap: 10px; justify-items: stretch; max-width: 280px; }
-  .tiktok .ctas small { color: var(--dim); font-size: 13px; text-align: center; line-height: 1.4; }
-  .btn.tip { border: 1px solid rgba(255,63,164,.5); color: var(--text); background: rgba(255,63,164,.1); }
-  .btn.tip:hover { background: rgba(255,63,164,.2); box-shadow: 0 10px 30px -12px var(--pink); }
+  .hi { display: grid; grid-template-columns: 1fr auto; gap: 40px; align-items: center; }
+  .hi .ar { font: 700 30px/1.6 var(--ar); color: #e8e6e1; margin: 0 0 10px; }
+  .badge { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; font: 12px var(--mono); text-decoration: none; color: var(--text);
+    background: radial-gradient(#000 0 54px, transparent 55px), conic-gradient(var(--cyan), var(--violet), var(--cyan)); box-shadow: 0 0 30px -6px #3ff0ff66; transition: transform .3s; }
+  .badge:hover { transform: rotate(-8deg) scale(1.05); }
+  .rose { margin-top: 18px; }
 
-  footer { padding: 36px 0 56px; color: var(--dim); font-size: 14px; border-top: 1px solid var(--line); }
-  footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  footer { margin-top: 96px; padding: 24px 0 48px; border-top: 1px solid var(--line); font-size: 12px; color: var(--meta);
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 
-  .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
-  .reveal.in { opacity: 1; transform: none; }
-  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
-
-  @media (max-width: 820px) {
-    .hero { grid-template-columns: 1fr; padding: 48px 0 64px; gap: 40px; }
-    .demo { transform: none; }
-    nav .links a:not(.cta) { display: none; }
-    .tiktok { grid-template-columns: 1fr; text-align: center; justify-items: center; padding: 36px 24px; }
-    ol.steps > li { padding: 64px 20px 20px; }
-    ol.steps > li::before { left: 20px; top: 18px; }
-    section { padding: 72px 0; }
+  @media (max-width: 860px) {
+    /* headline first, then the stream, then the notes */
+    .hero { grid-template-columns: 1fr; min-height: 0; gap: 0; padding-top: 12px; }
+    .hero .txt { display: contents; }
+    .hero .hud { margin-bottom: 22px; }
+    .stage { order: 1; width: 100%; max-width: 320px; margin: 0 auto 32px; }
+    .hero .txt p:not(.hud) { order: 2; max-width: none; }
+    .demo { grid-template-columns: 1fr; gap: 14px; margin-top: 56px; }
+    h2 { font-size: 26px; margin-top: 80px; }
+    .step { grid-template-columns: 44px 1fr; } .step .n { font-size: 34px; }
+    .parts td { display: block; width: auto !important; padding: 0 0 14px; border-top: 0; }
+    .parts td:first-child { white-space: normal; padding: 14px 0 2px; border-top: 1px dashed #2a2a2a; }
+    .parts tr:first-child td:first-child { border-top: 0; padding-top: 0; }
+    .code { display: flex; flex-direction: column; }
+    pre { padding-right: 16px; }
+    .copy { position: static; align-self: flex-end; border-top: 0; padding: 8px 14px; }
+    .set th { width: 42%; }
+    .hi { grid-template-columns: 1fr; gap: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .ribbon div, .hud i { animation: none; }
+    .btn, .badge, .ribbon span { transition: none; }
   }
 </style>
 </head>
 <body>
+<div class="wrap">
 
-<div class="bg"></div>
 <nav>
-  <div class="wrap">
-    <a class="logo" href="#"><i></i><b>azzam<span>-stream</span></b></a>
-    <div class="links">
-      <a href="#features">Features</a>
-      <a href="#setup">Setup</a>
-      <a href="https://github.com/Azzam-Alrashed/azzam-stream">GitHub</a>
-      <a class="cta" href="https://www.tiktok.com/@azzam_dev" target="_blank" rel="noopener">@azzam_dev</a>
-    </div>
-  </div>
+  <a class="me" href="#">azzam-stream</a>
+  <span><a href="#setup">setup</a><a href="https://github.com/Azzam-Alrashed/azzam-stream">github</a><a href="https://www.tiktok.com/@azzam_dev">tiktok</a></span>
 </nav>
 
-<div class="wrap">
-  <canvas id="waves"></canvas>
-  <header class="hero">
-    <div>
-      <div class="pill"><b></b> Built live on TikTok · open source · MIT</div>
-      <h1>Live overlays that <em>react to you</em></h1>
-      <p class="lead">Free, open-source overlays for TikTok LIVE Studio: a typing combo meter, live stats, an Arabic letter ring around your camera and waves that move with your voice. One browser source, about 10 minutes to set up.</p>
-      <div class="btns">
-        <a class="btn primary" href="#setup">Set it up</a>
-        <a class="btn tt" href="https://www.tiktok.com/@azzam_dev" target="_blank" rel="noopener">See it live on TikTok</a>
-      </div>
-      <div class="stats">
-        <div><b>1</b>browser source</div>
-        <div><b>~580 MB</b>less RAM</div>
-        <div><b>10 min</b>to set up</div>
-      </div>
+<header class="hero">
+  <div class="txt">
+    <h1>Overlays I built <span class="live">live</span>, on TikTok.</h1>
+    <p class="hud"><i></i>6 overlays · 1 link source · 0 accounts · macOS</p>
+    <p>I code on TikTok, and over a few streams I built the stuff around my camera: a combo counter that climbs when I type, a ring of Arabic words that spins when I talk, waves along the bottom, and a few stats.</p>
+    <p>It's plain HTML pages and two tiny helper scripts. No build step, no account. Free, MIT, yours.</p>
+    <p class="cta"><a class="btn" href="#setup">Set it up ↓</a><a href="https://github.com/Azzam-Alrashed/azzam-stream">or read the source</a></p>
+  </div>
+  <div class="stage">
+    <div class="phone" id="phone">
+      <canvas id="stage" role="img" aria-label="Preview of the stream: code being typed, a hit counter and words-per-minute meter, stats chips, an Arabic ring around a round camera, a chat message and waves"></canvas>
     </div>
-    <div class="demo"><span class="live">LIVE</span><img src="https://raw.githubusercontent.com/Azzam-Alrashed/azzam-stream/main/demo.gif" alt="Overlays in action: typing combo, stats chips, Arabic ring and waves" width="540" height="400"></div>
-  </header>
+    <p class="hint" id="hint" aria-hidden="true">&nbsp;</p>
+  </div>
+</header>
 </div>
 
-<section id="features">
-  <div class="wrap">
-    <p class="eyebrow">Features</p>
-    <h2>What you get</h2>
-    <p class="sub">Each overlay is a plain HTML page. Use them all together, or pick the ones you like.</p>
-    <div class="features">
-      <div class="feature reveal" style="--c:var(--gold)"><div class="ico">⌨️</div><b>Typing combo</b><p>Every key press is a hit. Build combos, climb tiers, chase your best WPM.</p></div>
-      <div class="feature reveal" style="--c:var(--cyan)"><div class="ico">📊</div><b>Live stats chips</b><p>Viewers, joins, likes, chats and stream time, pulled straight from your live.</p></div>
-      <div class="feature reveal" style="--c:var(--pink)"><div class="ico">ع</div><b>Arabic letter ring</b><p>A glowing ring of letters around your camera that spins faster when you talk.</p></div>
-      <div class="feature reveal" style="--c:#fff"><div class="ico">〰️</div><b>Reactive waves</b><p>Fill the empty bottom of a vertical stream. Gifts, likes and chats make ripples.</p></div>
-      <div class="feature reveal" style="--c:#8b7bff"><div class="ico">💬</div><b>Chat ticker</b><p>The latest chat messages, shown on stream as they arrive.</p></div>
-      <div class="feature reveal" style="--c:#5bff8a"><div class="ico">⚡</div><b>Light on RAM</b><p><code>stream.html</code> loads everything as one source: about 580 MB less than separate sources.</p></div>
-    </div>
+<div class="ribbon" aria-hidden="true"><div id="ribbon"></div></div>
+
+<div class="wrap">
+<figure class="demo">
+  <img loading="lazy" src="https://raw.githubusercontent.com/Azzam-Alrashed/azzam-stream/main/demo.gif" alt="Overlays in action: typing combo, stats chips, Arabic ring and waves" width="540" height="400">
+  <figcaption>The real thing, recorded on stream, unedited.<br>The preview up top is a redraw of it at half size.</figcaption>
+</figure>
+
+<div class="col">
+<h2>What's in it</h2>
+<table class="parts">
+  <tr><td style="color:var(--yellow)">combo.html</td><td>Every key press is a hit. Keep typing and the combo climbs; stop and it drops.</td></tr>
+  <tr><td style="color:var(--cyan)">arabic-ring.html</td><td>Arabic words around the round camera. Spins faster when the mic picks you up.</td></tr>
+  <tr><td style="color:var(--violet)">waves.html</td><td>Fills the empty bottom of a vertical stream. Gifts, likes and chats make ripples.</td></tr>
+  <tr><td style="color:#e8e6e1">ticker.html</td><td>The latest chat message, in a bubble.</td></tr>
+  <tr><td style="color:var(--meta)">stats chips</td><td>Viewers, joins, likes, chats and how long you've been live.</td></tr>
+  <tr><td style="color:var(--pink)">stream.html<span class="tag">← use this</span></td><td>All of the above in one page. One Link source instead of five saved me about 580 MB of RAM.</td></tr>
+</table>
+
+<h2 id="setup">Setup</h2>
+<p>You'll need <a href="https://nodejs.org">Node.js</a> 18+, Python 3 (macOS already has it) and TikTok LIVE Studio. About ten minutes, most of it step 5.</p>
+
+<div class="step"><span class="n">1</span><div>
+  <h3>Get the code</h3>
+  <div class="code"><pre><code><span class="cmd">git clone https://github.com/Azzam-Alrashed/azzam-stream.git</span>
+<span class="cmd">cd azzam-stream</span></code></pre><button class="copy">copy</button></div>
+</div></div>
+
+<div class="step"><span class="n">2</span><div>
+  <h3>Install the chat reader</h3>
+  <p>It connects to your live and writes chat, events and stats into small JSON files that the pages read.</p>
+  <div class="code"><pre><code><span class="cmd">cd chat &amp;&amp; npm install &amp;&amp; cd ..</span></code></pre><button class="copy">copy</button></div>
+</div></div>
+
+<div class="step"><span class="n">3</span><div>
+  <h3>Start the three helpers</h3>
+  <p>One Terminal tab each, from the <code>azzam-stream</code> folder. Leave them running while you stream.</p>
+  <div class="code"><pre><code><span class="c"># serves the pages on port 8765</span>
+<span class="cmd">python3 -m http.server 8765 --bind 127.0.0.1</span></code></pre><button class="copy">copy</button></div>
+  <div class="code"><pre><code><span class="c"># counts key presses for the combo (port 8766)</span>
+<span class="cmd">python3 typing-server.py</span></code></pre><button class="copy">copy</button></div>
+  <div class="code"><pre><code><span class="c"># reads your live — your username, no @</span>
+<span class="cmd">cd chat &amp;&amp; while true; do node reader.js YOUR_USERNAME; sleep 5; done</span></code></pre><button class="copy">copy</button></div>
+  <p class="aside">The reader only connects once you're actually live. The loop keeps retrying, so you can start it early and forget about it.</p>
+</div></div>
+
+<div class="step"><span class="n">4</span><div>
+  <h3>Check it in a browser</h3>
+  <p>Open <a href="http://127.0.0.1:8765/stream.html"><code>127.0.0.1:8765/stream.html</code></a>. You should see the ring and waves on a transparent page. Type something and the combo should react.</p>
+</div></div>
+
+<div class="step"><span class="n">5</span><div>
+  <h3>Add it to TikTok LIVE Studio</h3>
+  <p><b>Add source → Link</b>, then:</p>
+  <table class="set">
+    <tr><th>Link</th><td><code>http://127.0.0.1:8765/stream.html</code></td></tr>
+    <tr><th>Turn on sound</th><td>off</td></tr>
+    <tr><th>Custom resolution</th><td>on, <code>1080</code> × <code>1920</code></td></tr>
+    <tr><th>Always keep active</th><td>on</td></tr>
+  </table>
+  <p>The new source shows up as a tiny box. Right-click it → <b>Full screen → Fit to screen</b>, then <b>Layer → Bring to front</b> so it sits over your camera.</p>
+</div></div>
+
+<div class="step"><span class="n">6</span><div>
+  <h3>Line the ring up with your camera</h3>
+  <p>Mine is a round camera at <code>x=878, y=1490</code>, radius <code>130</code>. If yours is somewhere else, change these in <code>stream.html</code>:</p>
+  <table class="set">
+    <tr><th>ring, combo</th><td><code>x</code>, <code>y</code>, <code>r</code> — camera center and radius</td></tr>
+    <tr><th>waves</th><td><code>hx</code>, <code>hy</code>, <code>hr</code> — the hole for the camera; <code>bot</code> — where the band starts</td></tr>
+    <tr><th>ticker</th><td><code>x</code>, <code>y</code>, <code>r</code> — where the bubble sits</td></tr>
+  </table>
+  <p>LIVE Studio caches the page, so after editing add <code>?v=2</code> (then 3, 4…) to the link and hit <b>Apply</b>.</p>
+</div></div>
+
+<div class="step"><span class="n">7</span><div>
+  <h3>Go live</h3>
+  <p>If something stops drawing mid-stream, delete the Link source and add it again. Old sources sometimes just get stuck — I haven't found a better fix.</p>
+</div></div>
+
+<h2>Say hi</h2>
+<div class="hi">
+  <div>
+    <p class="ar" dir="rtl" lang="ar">برمجة وذكاء اصطناعي، بث مباشر على تيك توك.</p>
+    <p>I stream programming and AI on TikTok. If you use these, tell me in chat — I'd like to see your setup. Bugs and ideas go on <a href="https://github.com/Azzam-Alrashed/azzam-stream/issues">GitHub</a>.</p>
+    <p class="rose">🌹 If it saved you some time, a rose on <a href="https://www.tiktok.com/@azzam_dev/live">the live</a> is a nice way to say thanks.</p>
   </div>
-</section>
-
-<section id="setup">
-  <div class="wrap">
-    <p class="eyebrow">Setup</p>
-    <h2>Set it up, step by step</h2>
-    <p class="sub">You need a Mac, <a href="https://nodejs.org">Node.js</a> 18 or newer, Python 3 (built into macOS) and TikTok LIVE Studio.</p>
-
-    <ol class="steps">
-      <li class="reveal">
-        <h3>Download the project</h3>
-        <p>Open Terminal and clone the repo:</p>
-<div class="code"><pre><code>git clone https://github.com/Azzam-Alrashed/azzam-stream.git
-cd azzam-stream</code></pre><button class="copy">Copy</button></div>
-      </li>
-
-      <li class="reveal">
-        <h3>Install the chat reader</h3>
-        <p>It connects to your live and writes chat, events and stats to small JSON files the overlays read.</p>
-<div class="code"><pre><code>cd chat &amp;&amp; npm install &amp;&amp; cd ..</code></pre><button class="copy">Copy</button></div>
-      </li>
-
-      <li class="reveal">
-        <h3>Start the three helpers</h3>
-        <p>Run each one in its own Terminal tab, from the <code>azzam-stream</code> folder, and leave them running while you stream.</p>
-<div class="code"><pre><code><span class="c"># 1. Serves the overlay pages on port 8765</span>
-python3 -m http.server 8765 --bind 127.0.0.1</code></pre><button class="copy">Copy</button></div>
-<div class="code"><pre><code><span class="c"># 2. Counts your key presses for the combo (port 8766)</span>
-python3 typing-server.py</code></pre><button class="copy">Copy</button></div>
-<div class="code"><pre><code><span class="c"># 3. Reads your live (use your TikTok username, without the @)</span>
-cd chat &amp;&amp; while true; do node reader.js YOUR_USERNAME; sleep 5; done</code></pre><button class="copy">Copy</button></div>
-        <div class="note"><span>💡</span><span>The reader can only connect once you are live, so start it before or right after you go live. The loop restarts it if it drops.</span></div>
-      </li>
-
-      <li class="reveal">
-        <h3>Check the overlays in your browser</h3>
-        <p>Open <a href="http://127.0.0.1:8765/stream.html"><code>http://127.0.0.1:8765/stream.html</code></a>. You should see the ring and waves on a transparent page. Type anywhere and the combo counter reacts.</p>
-      </li>
-
-      <li class="reveal">
-        <h3>Add one Link source in TikTok LIVE Studio</h3>
-        <p>In TikTok LIVE Studio, choose <b>Add source → Link</b> and fill in:</p>
-        <div class="table"><table>
-          <tr><th>Link</th><td><code>http://127.0.0.1:8765/stream.html</code></td></tr>
-          <tr><th>Turn on sound</th><td>Off</td></tr>
-          <tr><th>Custom resolution</th><td>On — W <code>1080</code>, H <code>1920</code></td></tr>
-          <tr><th>Always keep active</th><td>On</td></tr>
-        </table></div>
-        <p>Click <b>Add source</b>, then right-click the new source and choose <b>Full screen → Fit to screen</b>. A new Link source starts as a small box, so this step matters.</p>
-      </li>
-
-      <li class="reveal">
-        <h3>Put the source on top</h3>
-        <p>Right-click it and choose <b>Layer → Bring to front</b>, so it sits above your camera and screen captures. The waves cut a see-through circle where your camera is.</p>
-      </li>
-
-      <li class="reveal">
-        <h3>Match the ring to your camera</h3>
-        <p>The ring, combo and waves expect a round camera centered at <code>x=878, y=1490</code> with radius <code>130</code> on a 1080×1920 frame. If your camera sits elsewhere, edit those numbers in <code>stream.html</code>:</p>
-        <div class="table"><table>
-          <tr><th>Overlay</th><th>Parameters</th></tr>
-          <tr><td>Ring, combo</td><td><code>x</code>, <code>y</code> = camera center, <code>r</code> = camera radius</td></tr>
-          <tr><td>Waves</td><td><code>hx</code>, <code>hy</code>, <code>hr</code> = camera hole; <code>bot</code> = where the bottom band starts</td></tr>
-          <tr><td>Ticker</td><td><code>x</code>, <code>y</code>, <code>r</code> = where the chat bubble sits</td></tr>
-        </table></div>
-        <p>After saving, add <code>?v=2</code> (then 3, 4…) to the Link URL in TikTok LIVE Studio and click <b>Apply</b> so it reloads.</p>
-      </li>
-
-      <li class="reveal">
-        <h3>Go live</h3>
-        <p>That's it. If an overlay doesn't appear, delete its Link source and add it again: an old source can get stuck and stop drawing.</p>
-      </li>
-    </ol>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <div class="tiktok reveal">
-      <div class="icon">
-        <svg width="44" height="50" viewBox="0 0 44 50" aria-hidden="true">
-          <path d="M32 0c.8 6.6 4.5 10.6 11 11v7.5c-3.8.4-7.1-.9-11-3.2v14.4C32 47.9 12.2 53.5 4.2 41 -1 33 2.2 18.7 18.6 18.1v7.9c-1.2.2-2.6.5-3.8.9-3.6 1.2-5.6 3.5-5 7.5 1.1 7.8 15.3 10 14.1-5.2V0H32z" fill="#25f4ee" transform="translate(-1.5 -1.5)"/>
-          <path d="M32 0c.8 6.6 4.5 10.6 11 11v7.5c-3.8.4-7.1-.9-11-3.2v14.4C32 47.9 12.2 53.5 4.2 41 -1 33 2.2 18.7 18.6 18.1v7.9c-1.2.2-2.6.5-3.8.9-3.6 1.2-5.6 3.5-5 7.5 1.1 7.8 15.3 10 14.1-5.2V0H32z" fill="#fe2c55" transform="translate(1.5 1.5)"/>
-          <path d="M32 0c.8 6.6 4.5 10.6 11 11v7.5c-3.8.4-7.1-.9-11-3.2v14.4C32 47.9 12.2 53.5 4.2 41 -1 33 2.2 18.7 18.6 18.1v7.9c-1.2.2-2.6.5-3.8.9-3.6 1.2-5.6 3.5-5 7.5 1.1 7.8 15.3 10 14.1-5.2V0H32z" fill="#fff"/>
-        </svg>
-      </div>
-      <div>
-        <h2>Watch it live: <span>@azzam_dev</span></h2>
-        <p>I build these overlays, and much more, live on TikTok: programming and AI, coded from scratch on stream. Come say hi, ask questions in chat and watch the combo meter go wild.</p>
-        <p class="ar" dir="rtl">برمجة وذكاء اصطناعي — بث مباشر على تيك توك</p>
-      </div>
-      <div class="ctas">
-        <a class="btn tt" href="https://www.tiktok.com/@azzam_dev" target="_blank" rel="noopener">Follow on TikTok</a>
-        <a class="btn tip" href="https://www.tiktok.com/@azzam_dev/live" target="_blank" rel="noopener">🌹 Send a gift on my live</a>
-        <small>Free and open source. If it helped you, a rose on my live keeps it going.</small>
-      </div>
-    </div>
-  </div>
-</section>
+  <a class="badge" href="https://www.tiktok.com/@azzam_dev">@azzam_dev</a>
+</div>
+</div>
 
 <footer>
-  <div class="wrap">
-    <span>MIT licensed · made live by <a href="https://www.tiktok.com/@azzam_dev">@azzam_dev</a></span>
-    <a href="https://github.com/Azzam-Alrashed/azzam-stream">Source on GitHub</a>
-  </div>
+  <span>MIT license</span>
+  <span>made on stream by <a href="https://www.tiktok.com/@azzam_dev">@azzam_dev</a></span>
 </footer>
+</div>
 
 <script>
-// Copy buttons on code blocks
 document.querySelectorAll('.copy').forEach(b => b.onclick = () => {
-  const text = b.previousElementSibling.innerText.split('\n').filter(l => !l.startsWith('#')).join('\n').trim();
-  navigator.clipboard.writeText(text).then(() => { b.textContent = 'Copied'; b.classList.add('ok');
-    setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('ok'); }, 1500); });
+  const text = [...b.previousElementSibling.querySelectorAll('.cmd')].map(s => s.innerText).join('\n');
+  navigator.clipboard.writeText(text).then(() => { b.textContent = 'copied ✓'; b.classList.add('ok');
+    setTimeout(() => { b.textContent = 'copy'; b.classList.remove('ok'); }, 1500); });
 });
-// Fade sections in as they scroll into view
-const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && (e.target.classList.add('in'), io.unobserve(e.target))), { threshold: .12 });
-document.querySelectorAll('.reveal').forEach(el => io.observe(el));
-// Hero background: the same flowing white waves as the overlay
-const cv = document.getElementById('waves'), ctx = cv.getContext('2d');
-let W, H, t = 0;
-const size = () => { const d = Math.min(2, devicePixelRatio); W = cv.width = cv.offsetWidth * d; H = cv.height = cv.offsetHeight * d; };
-size(); addEventListener('resize', size);
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-(function draw() {
-  ctx.clearRect(0, 0, W, H);
-  for (let i = 0; i < 14; i++) {
-    const k = i / 13, y0 = H * (.25 + k * .55), amp = H * (.04 + .05 * Math.sin(k * Math.PI));
-    ctx.beginPath();
-    for (let x = 0; x <= W; x += 12) {
-      const y = y0 + Math.sin(x / W * 6 + t * (.6 + k * .5) + i) * amp + Math.sin(x / W * 13 - t * .8 + i * 2) * amp * .35;
-      x ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-    }
-    ctx.strokeStyle = `rgba(255,255,255,${.05 + .12 * Math.sin(k * Math.PI)})`; ctx.lineWidth = 1.2; ctx.stroke();
-  }
-  t += .008;
-  if (!still) requestAnimationFrame(draw);
-})();
-</script>
 
+// Ribbon: the alphabet, one span per letter so single letters can light up
+const letters = 'ابتثجحخدذرزسشصضطظعغفقكلمنهوي'.split('');
+const rib = document.getElementById('ribbon');
+rib.innerHTML = letters.map(l => `<span>${l}</span>`).join(' ').concat(' ').repeat(6);
+const spans = rib.children;
+function light() {
+  for (let i = 0; i < 3; i++) { const s = spans[Math.random() * spans.length | 0]; s.classList.add('hit'); setTimeout(() => s.classList.remove('hit'), 90); }
+}
+
+// The stream preview: a redraw of stream.html at half scale (camera at 439,745 r65, waves from y=625).
+// Numbers, colours and lettering follow combo.html, arabic-ring.html, waves.html and ticker.html.
+const cv = document.getElementById('stage'), g = cv.getContext('2d'), hint = document.getElementById('hint'), phone = document.getElementById('phone');
+const W = 540, H = 960, RX = 439, RY = 745, RR = 65, BOT = 625, SY = 612;
+const dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr); g.lineJoin = 'round';
+const IMP = 'Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Black", sans-serif', AR = '"Geeza Pro", "Noto Kufi Arabic", sans-serif', MONO = '"JetBrains Mono", Menlo, monospace';
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
+const TIERS = [[0, '', ''], [60, 'خارق!', 'SUPER'], [90, 'مدمّر!', 'DEVASTATING'], [120, 'أسطوري!!', 'LEGENDARY']];
+const arNum = v => String(v).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+const chat = [['noor', 'السلام عليكم'], ['dev_sara', 'وش اللغة هذي؟'], ['m7md', 'the ring is so clean'], ['layan.codes', 'كيف أسوي زيها؟'], ['abdullah', 'what are you building?'], ['reem', 'كمل كمل 🔥']];
+const src = `// one key press = one hit
+function hit() {
+  const n = performance.now();
+  if (n - last > 1200) combo = 0;
+  last = n; combo++;
+  best = Math.max(best, combo);
+  score += dmg * (1 + wpm / 60);
+  spark(hx, hy, 6 + wpm / 10);
+}
+
+// hold 80+ wpm to charge the ring
+if (meter >= 1) say('تمّ!', 'SUPER FINISH');
+
+`;
+let keys = [], combo = 0, best = 0, score = 0, shown = 0, last = -1e9, shake = 0, meter = 0, superT = 0, parts = [], nums = [], txt = null, wpm = 0, topW = 0, tier = 0;
+let lines = [''], gi = 0, ghost = true, mine = 0, told = true, msg = -1, msgT = -1e9, ripples = [], bump = 0, raf = 0, on = true;
+const stats = { viewers: 51, joins: 47, follows: 1, likes: 318, chats: 12 }, popAt = {}, t0 = performance.now();
+const rings = [{ phrase: 'عزام الراشد ✦ مؤسس CAOCAP ومديرها التقني ✦', radius: RR * 1.28, size: RR * .2, speed: .0016, hue: 300, a: 0 },
+               { phrase: 'مهندس مترجمات ✦ علوم الحاسب ✦', radius: RR * 1.1, size: RR * .14, speed: -.0026, hue: 190, a: 0 }];
+
+const say = (a, b, big, d) => txt = { a, b, big, l: d || 1 };
+function spark(px, py, n, v, c) { if (!still) for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = Math.random() * v; parts.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: 1, c: c[i % c.length] }); } }
+function outline(t, px, py, fill, lw) { g.lineWidth = lw; g.strokeStyle = '#b0001e'; g.strokeText(t, px, py); g.fillStyle = fill; g.fillText(t, px, py); }
+function type(ch) {
+  if (ch === '\n') lines.push('');
+  else if (ch === '\b') { const l = lines.length - 1; if (lines[l]) lines[l] = lines[l].slice(0, -1); else if (l) lines.pop(); }
+  else { if (lines[lines.length - 1].length >= 46) lines.push(''); lines[lines.length - 1] += ch; }
+  if (lines.length > 60) lines.splice(0, 30);
+}
+
+// One key press = one hit.
+function hit(ch) {
+  const n = performance.now(); keys.push(n);
+  if (n - last > 1200) combo = 0; last = n; combo++; best = Math.max(best, combo);
+  const dmg = Math.round((60 + Math.random() * 40) * (1 + wpm / 60)); score += dmg;
+  if (!still) {
+    const hx = 40 + Math.random() * 230, hy = 835 + Math.random() * 60; shake = Math.max(shake, 1 + wpm / 60); bump = 1;
+    spark(hx, hy, 4 + wpm / 20, 3 + wpm / 30, wpm >= 90 ? ['#ffd23f', '#fff', '#3ff0ff'] : ['#fff', '#ffd23f']);
+    if (combo % 2) nums.push({ x: hx, y: hy, v: dmg, c: wpm >= 120 ? '#3ff0ff' : wpm >= 60 ? '#ffd23f' : '#fff', l: 1, sz: 17 + Math.min(15, wpm / 8) });
+  }
+  if (combo % 25 === 0) { stats.likes += 1 + Math.random() * 4 | 0; popAt.like = n; }
+  type(ch); light();
+  if (still) draw();
+}
+function takeOver() {
+  if (!ghost) return;
+  ghost = false; combo = 0; best = 0; wpm = 0; topW = 0; tier = 0; meter = 0; keys = []; if (lines[lines.length - 1]) lines.push('');
+  hint.innerHTML = touch ? 'your turn · <b>keep tapping</b>' : 'your turn · <b>keep typing</b>';
+}
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+  const el = e.target, k = e.key;
+  if (el && el.closest && el.closest('a, button, input, textarea, select')) return;   // leave keyboard navigation alone
+  if (k.length > 1 && k !== 'Enter' && k !== 'Backspace') return;
+  if (k === ' ' && on) e.preventDefault();   // don't scroll away from the preview mid-combo
+  takeOver(); mine++; told = false;
+  hit(k === 'Enter' ? '\n' : k === 'Backspace' ? '\b' : k);
+});
+phone.addEventListener('pointerdown', () => { takeOver(); mine++; told = false; hit('+-*/=<>{}();'[Math.random() * 12 | 0]); });
+
+// Ghost typer: types the combo code at 80-110 WPM in bursts until a real key arrives
+(function ghostType() {
+  if (!ghost || still) return;
+  const n = 30 + Math.random() * 80 | 0; let i = 0;
+  const id = setInterval(() => {
+    if (!ghost) return clearInterval(id);
+    if (!on || document.hidden) return;
+    hit(src[gi++ % src.length]);
+    if (++i >= n) { clearInterval(id); setTimeout(ghostType, 1700 + Math.random() * 1600); }
+  }, 105 + Math.random() * 50);
+})();
+
+// Ring words, laid out the way arabic-ring.html does it (each next word further anticlockwise)
+rings.forEach(function layout(ring) {
+  g.font = `bold ${ring.size}px ${AR}`;
+  const words = ring.phrase.split(' '), space = g.measureText(' ').width * 1.6;
+  const pw = words.reduce((w, word) => w + g.measureText(word).width + space, 0), circle = 6.283 * ring.radius;
+  const reps = Math.max(1, Math.round(circle / pw)), fit = circle / (reps * pw);
+  if (Math.abs(fit - 1) > .02 && !ring.fitted) { ring.size *= fit; ring.fitted = true; return layout(ring); }
+  let pos = 0; ring.items = [];
+  for (let r = 0; r < reps; r++) for (const word of words) { const w = g.measureText(word).width; ring.items.push({ word, a: -((pos + w / 2) * fit) / ring.radius }); pos += w + space; }
+});
+
+function icon(kind, c) {
+  g.strokeStyle = c; g.fillStyle = c; g.lineWidth = 2.5; g.beginPath();
+  if (kind === 'eye') { g.ellipse(0, 0, 11, 7, 0, 0, 6.283); g.stroke(); g.beginPath(); g.arc(0, 0, 3.5, 0, 6.283); g.fill(); }
+  if (kind === 'join') { g.arc(-3, -4, 4.5, 0, 6.283); g.stroke(); g.beginPath(); g.arc(-3, 10, 8, 3.5, 5.9); g.stroke(); g.beginPath(); g.moveTo(7, -2); g.lineTo(13, -2); g.moveTo(10, -5); g.lineTo(10, 1); g.stroke(); }
+  if (kind === 'heart' || kind === 'like') { g.moveTo(0, 8); g.bezierCurveTo(-14, -2, -6, -12, 0, -4); g.bezierCurveTo(6, -12, 14, -2, 0, 8); kind === 'like' ? g.fill() : g.stroke(); }
+  if (kind === 'chat') { g.roundRect(-10, -8, 20, 13, 4); g.stroke(); g.beginPath(); g.moveTo(-4, 5); g.lineTo(-7, 10); g.lineTo(1, 5); g.stroke(); }
+}
+
+function draw(now = performance.now()) {
+  raf = 0;
+  keys = keys.filter(k => now - k < 4000);
+  const span = keys.length > 1 ? Math.max(1500, Math.min(4000, now - keys[0])) : 4000, target = (keys.length / 5) * (60000 / span);
+  if (still) wpm = Math.max(92, target); else { wpm += (target - wpm) * .08; if (now - last > 1500) wpm *= .95; }
+  topW = Math.max(topW, wpm);
+  const nt = TIERS.reduce((a, t, i) => wpm >= t[0] ? i : a, 0);
+  if (nt > tier) { tier = nt; say(TIERS[nt][1], TIERS[nt][2] + ' · ' + TIERS[nt][0] + ' WPM', false, 1.1); shake = still ? 0 : 7; spark(205, 770, 60, 8, ['#ffd23f', '#3ff0ff', '#fff']); }
+  else if (nt < tier && wpm < TIERS[tier][0] - 10) tier = nt;
+  if (!still) {
+    if (superT <= 0) { meter = wpm >= 80 ? Math.min(1, meter + 1 / (7 * 60)) : Math.max(0, meter - .002);
+      if (meter >= 1) { meter = 0; superT = 1; const s = Math.round(3000 * (1 + wpm / 60)); score += s; shake = 14;
+        spark(205, 790, 160, 13, ['#ffd23f', '#3ff0ff', '#c04bff', '#fff']); spark(RX, RY, 80, 9, ['#ffd23f', '#3ff0ff']);
+        nums.push({ x: 205, y: 880, v: s, c: '#3ff0ff', l: 1.4, sz: 35 }); say('تمّ!', 'SUPER FINISH', true, 1.4); } }
+    else superT = Math.max(0, superT - .006);
+  }
+  if (!ghost && !told && now - last > 1600) { told = true; hint.innerHTML = `best <b>${best} hits</b> · top <b>${Math.round(topW)} wpm</b> · again?`; }
+  // a stand-in for the mic: speech-like swells, plus a nudge per key
+  bump *= .9; const loud = still ? .15 : Math.max(0, Math.sin(now / 1900) * Math.sin(now / 430)) * .22 + bump * .08;
+  if (now - msgT > 4600 && !still || msg < 0) { msg = (msg + 1) % chat.length; msgT = now; if (msg || now - t0 > 999) { stats.chats++; popAt.chat = now; ripples.push({ x: 60 + Math.random() * 240, t: 0 }); } }
+
+  g.clearRect(0, 0, W, H);
+
+  // waves: the bottom band, with a hole for the camera
+  g.save(); g.beginPath(); g.rect(0, BOT, W, H - BOT); g.arc(RX, RY, RR + 1, 0, 6.283, true); g.clip('evenodd');
+  ripples = ripples.filter(r => (r.t += .012) < 1);
+  const n = 30, hh = H - BOT;
+  for (let i = 0; i < n; i++) {
+    const k = i / (n - 1), base = BOT + k * hh, lift = Math.sin(k * Math.PI), amp = (5 + 14 * lift) * (1 + loud * 3.5 + superT * 1.5);
+    g.beginPath();
+    for (let x = 0; x <= W + 8; x += 8) {
+      let y = base + Math.sin(x * .012 + now * .0009 + i * .35) * amp + Math.sin(x * .026 - now * .0013 + i * .6) * amp * .45 + Math.sin(x * .005 + now * .0004) * amp * .8;
+      for (const r of ripples) y -= 26 * Math.sin(r.t * Math.PI) * Math.exp(-(((x - r.x) / (40 + r.t * 160)) ** 2)) * lift;
+      x ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.strokeStyle = `rgba(255,255,255,${Math.min(1, .12 + (.35 + .35 * Math.sin(now * .002 + i * .8)) * .5 + loud * 1.2)})`; g.lineWidth = i % 4 ? .6 : 1.1; g.stroke();
+  }
+  const fade = g.createLinearGradient(0, BOT, 0, BOT + 45); fade.addColorStop(0, '#000'); fade.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = fade; g.fillRect(0, BOT, W, 45);
+  g.restore();
+
+  // the screen share above: whatever is being typed
+  g.fillStyle = '#19191b'; g.beginPath(); g.roundRect(14, 76, W - 28, 510, 10); g.fill(); g.strokeStyle = '#2a2a2a'; g.lineWidth = 1; g.stroke();
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.font = `11px ${MONO}`; g.fillStyle = '#8d8a83'; g.fillText(ghost ? 'combo.html' : 'you.js', 28, 97);
+  g.fillStyle = '#262628'; g.fillRect(14, 106, W - 28, 1);
+  g.font = `15px ${MONO}`; const vis = lines.slice(-20);
+  vis.forEach((l, i) => { g.fillStyle = /^\s*\/\//.test(l) ? '#77736c' : '#d9d7d2'; g.fillText(l, 28, 136 + i * 22.5); });
+  if (still || now - last < 500 || now % 1000 < 500) { g.fillStyle = '#ffd23f'; g.fillRect(30 + g.measureText(vis[vis.length - 1]).width, 123 + (vis.length - 1) * 22.5, 8, 16); }
+
+  // latest chat message (ticker.html)
+  const [who, what] = chat[msg], age = now - msgT, al = still ? 1 : Math.max(0, Math.min(1, age / 300, (4600 - age) / 500));
+  g.save(); g.globalAlpha = al; g.textAlign = 'center'; g.translate(170, 928 + (1 - Math.min(1, age / 300)) * 10 * !still);
+  g.font = `bold 11px ${AR}`; g.shadowColor = '#ff4fd8'; g.shadowBlur = 8; g.fillStyle = '#ff7be6'; g.fillText('✦ ' + who, 0, -20);
+  g.font = `bold 18px ${AR}`; g.shadowColor = '#00e5ff'; g.shadowBlur = 10; g.fillStyle = '#f2fdff'; g.fillText(what, 0, 2); g.restore();
+
+  // the camera, and the two rings of words around it (arabic-ring.html)
+  g.save(); g.beginPath(); g.arc(RX, RY, RR, 0, 6.283); g.clip();
+  const cg = g.createRadialGradient(RX, RY - 20, 5, RX, RY, RR); cg.addColorStop(0, '#24222a'); cg.addColorStop(1, '#0d0c10'); g.fillStyle = cg; g.fillRect(RX - RR, RY - RR, RR * 2, RR * 2);
+  g.fillStyle = '#34313c'; g.beginPath(); g.arc(RX, RY - 10, 21, 0, 6.283); g.fill(); g.beginPath(); g.ellipse(RX, RY + 62, 44, 42, 0, 0, 6.283); g.fill();
+  g.restore();
+  g.save(); g.translate(RX, RY); g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+  rings.forEach(ring => {
+    ring.a += still ? 0 : ring.speed * (1 + loud * 14);
+    ring.items.forEach((it, i) => {
+      const a = ring.a + it.a, bin = loud * 3 * (.5 + .5 * Math.sin(now / 130 + i * 1.7)), glow = Math.min(1, .45 + .3 * (.5 + .5 * Math.sin(now / 500 + i * .9)) + bin * .9 + loud * .6);
+      const hue = ring.hue + Math.sin(a + now / 3000) * 40;
+      g.save(); g.rotate(a); g.translate(0, -(ring.radius + bin * RR * .06)); g.font = `bold ${ring.size * (1 + bin * .25 + loud * .15)}px ${AR}`;
+      g.fillStyle = `hsla(${hue},100%,${55 + glow * 25}%,${.35 + glow * .65})`; g.shadowColor = `hsl(${hue},100%,60%)`; g.shadowBlur = 4 + glow * 15; g.fillText(it.word, 0, 0); g.restore();
+    });
+  });
+  g.restore();
+
+  // combo layer (combo.html)
+  g.save(); g.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .8;
+  const hot = meter > .66 ? '#ffd23f' : meter > .33 ? '#ff4bd8' : '#3ff0ff';
+  g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(RX, RY, RR, 0, 6.283); g.stroke();
+  const m = still ? .55 : meter;
+  if (m > 0 || superT > 0) { g.save(); g.shadowColor = hot; g.shadowBlur = 6 + m * 20 + wpm / 8; g.strokeStyle = superT > 0 ? '#fff' : hot; g.lineWidth = 5 + m * 4;
+    g.beginPath(); g.arc(RX, RY, RR, -1.57, -1.57 + (superT > 0 ? superT : m) * 6.283); g.stroke(); g.restore(); }
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = `italic bold 28px ${IMP}`;
+  outline(Math.round(wpm), RX - RR - 58, RY + 20, wpm >= 120 ? '#3ff0ff' : wpm >= 60 ? '#ffd23f' : '#fff', 3.5);
+  g.font = `bold 12px ${IMP}`; g.fillStyle = '#ddd'; g.fillText('WPM', RX - RR - 58, RY + 34);
+
+  parts.forEach(q => { q.x += q.vx; q.y += q.vy; q.vy += .12; q.l -= .022; g.globalAlpha = Math.max(0, q.l); g.fillStyle = q.c; g.fillRect(q.x, q.y, 3, 3); });
+  parts = parts.filter(q => q.l > 0); if (parts.length > 600) parts.splice(0, parts.length - 600);
+  nums.forEach(q => { g.globalAlpha = Math.max(0, Math.min(1, q.l * 2)); g.font = `italic bold ${q.sz}px ${IMP}`; outline(q.v, q.x, q.y, q.c, 3); if (!still) { q.y -= .8; q.l -= .025; } });
+  nums = nums.filter(q => q.l > 0); g.globalAlpha = 1;
+  g.restore();
+
+  shown += (score - shown) * (still ? 1 : .15); g.textAlign = 'right'; g.font = `italic bold 29px ${IMP}`;
+  outline(String(Math.round(shown)).padStart(7, '0'), W - 16, 44, '#ffd23f', 3.5);
+  g.font = `bold 12px ${IMP}`; g.fillStyle = '#fff'; g.fillText('TOP ' + Math.round(topW) + ' WPM · BEST ' + best + ' HITS', W - 16, 62);
+
+  if (combo > 1 && (still || now - last < 1200)) { g.save(); g.textAlign = 'left'; g.translate(16, 706); g.rotate(-.05);
+    g.font = `italic bold 48px ${IMP}`; outline(combo, 0, 0, '#ffd23f', 4.5); g.font = `italic bold 20px ${IMP}`; outline('HITS', 0, 22, '#fff', 3); g.restore(); }
+  else if (now - last >= 1200) combo = 0;
+
+  if (txt) { const k = 1 - Math.min(1, txt.l), s = k < .1 && !still ? 2 - k * 10 : 1; g.save(); g.textAlign = 'center'; g.translate(205, txt.big ? 800 : 775); g.scale(s, s); g.globalAlpha = Math.min(1, txt.l * 2); g.rotate(-.04);
+    g.font = `bold ${txt.big ? 92 : 50}px ${AR}`; outline(txt.a, 0, 0, '#ffd23f', txt.big ? 8 : 5);
+    g.font = `italic bold ${txt.big ? 28 : 19}px ${IMP}`; g.fillStyle = '#3ff0ff'; g.fillText(txt.b, 0, txt.big ? 38 : 25); g.restore();
+    if (!still) { txt.l -= .012; if (txt.l <= 0) txt = null; } }
+
+  // stats chips, Arabic order: first chip on the right
+  const mins = 45 + ((now - t0) / 60000 | 0);
+  const chips = [['live', 'مباشر ' + arNum(mins) + ' د', '#ff3b5c'], ['eye', arNum(stats.viewers), '#3ff0ff'], ['join', arNum(stats.joins), '#c04bff'],
+                 ['heart', '+' + arNum(stats.follows), '#ff6bd5'], ['like', arNum(stats.likes), '#ff6bd5'], ['chat', arNum(stats.chats), '#9fe9ff']];
+  g.save(); g.font = `16px ${AR}`; g.textBaseline = 'middle'; g.textAlign = 'right';
+  const ws = chips.map(c => g.measureText(c[1]).width + 42); let px = 16 + ws.reduce((a, w) => a + w + 7, -7);
+  chips.forEach(([kind, text, col], i) => {
+    const pop = popAt[kind] && !still ? Math.max(0, 1 - (now - popAt[kind]) / 900) : 0, w = ws[i], x0 = px - w, sc = 1 + .18 * pop * Math.sin(pop * Math.PI);
+    g.save(); g.translate(x0 + w / 2, SY); g.scale(sc, sc); g.translate(-(x0 + w / 2), -SY);
+    g.fillStyle = '#2a2a2a'; g.beginPath(); g.roundRect(x0, SY - 14.5, w, 29, 9); g.fill();
+    g.shadowColor = col; g.shadowBlur = pop * 15; g.strokeStyle = pop ? col : 'rgba(255,255,255,.38)'; g.lineWidth = 1.25 + pop; g.stroke(); g.shadowBlur = 0;
+    const ix = x0 + w - 18;
+    g.save(); g.translate(ix, SY); g.scale(.7, .7);
+    if (kind === 'live') { const beat = still ? 1 : 1 - (now % 1000) / 1000; g.fillStyle = col; g.globalAlpha = .4 + .6 * beat; g.beginPath(); g.arc(0, 0, 6, 0, 6.283); g.fill(); }
+    else icon(kind, col);
+    g.restore(); g.fillStyle = '#fff'; g.fillText(text, ix - 13, SY + 1); g.restore();
+    px = x0 - 7;
+  });
+  g.restore();
+
+  if (!still && on && !raf) raf = requestAnimationFrame(draw);
+}
+
+if (still) {   // no ghost, no loop: one composed frame, redrawn per key press
+  src.slice(0, 215).split('').forEach(type); combo = 30; best = 30; score = 48210; last = performance.now(); tier = 2; say('مدمّر!', 'DEVASTATING · 90 WPM');
+  nums = [[70, 850, 207], [150, 880, 234], [230, 845, 162]].map(([x, y, v]) => ({ x, y, v, c: '#ffd23f', l: 1, sz: 24 }));
+  hint.textContent = touch ? 'tap the screen · every tap is a hit' : 'press any key · every key is a hit';
+} else { for (; gi < 190; gi++) type(src[gi]); hint.innerHTML = touch ? 'ghost typing · <b>tap to take over</b>' : 'ghost typing · <b>press any key</b>'; }
+new IntersectionObserver(e => { on = e[0].isIntersecting; if (on && !still && !raf) raf = requestAnimationFrame(draw); }).observe(cv);
+document.fonts && document.fonts.ready.then(() => still && draw());
+draw();
+</script>
 </body>
 </html>
