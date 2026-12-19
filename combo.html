@@ -38,7 +38,7 @@ setInterval(() => {
     const c = +v; if (lastCount !== null && c > lastCount) for (let i = 0; i < Math.min(c - lastCount, 10); i++) hit();
     lastCount = c;
   }).catch(() => {});
-}, 50);
+}, 100);
 if (p.has('demo')) setInterval(hit, 60000 / (+p.get('demo') * 5 || 500));
 
 // Stream stats strip (from the chat reader's stats.json), in the gap under Claude, left of the ring.
@@ -114,7 +114,11 @@ function loop() {
       nums.push({ x: W * 0.38, y: BOT + 560, v: s, c: '#3ff0ff', l: 1.4, sz: 70 }); say('تمّ!', 'SUPER FINISH', true, 1.4); }
   } else superT = Math.max(0, superT - 0.006);
 
-  if (freeze > 0) { freeze--; requestAnimationFrame(loop); return; }   // hit-stop: visuals pause, keys still count
+  if (freeze > 0) { freeze--; requestAnimationFrame(loop); return; }
+  // Performance: when nothing is moving, redraw only 4 times a second (for the stats timer).
+  const idle = !parts.length && !nums.length && !txt && !flash && shake < 0.5 && !superT && !meter && now - last > 1500 && wpm < 1 && !Object.values(popAt).some(v => Date.now() - v < 1000);
+  if (idle && now - (window._lastDraw || 0) < 250) { requestAnimationFrame(loop); return; }
+  window._lastDraw = now;   // hit-stop: visuals pause, keys still count
   x.clearRect(0, 0, W, H);
   x.save(); x.beginPath(); x.rect(0, 0, W, TOP); x.rect(0, BOT, W, H - BOT); x.clip();   // nothing in the safe middle
   x.save(); x.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= 0.8;

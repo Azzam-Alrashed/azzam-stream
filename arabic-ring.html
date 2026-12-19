@@ -15,6 +15,17 @@
 <canvas id="c" width="1920" height="1080"></canvas>
 <button id="start" hidden>Turn on mic</button>
 <script>
+// Performance: the stream runs at 30 fps, so draw at most 30 times a second.
+// FS = how many 60-fps frames passed (about 2), to keep animation speed the same.
+let FS = 1;
+const _raf = window.requestAnimationFrame.bind(window);
+const _lastT = new Map();
+window.requestAnimationFrame = cb => _raf(function step(t) {
+  const last = _lastT.get(cb) ?? t - 33;
+  if (t - last < 30) return _raf(step);
+  FS = Math.min(4, (t - last) / 16.67); _lastT.set(cb, t); cb(t);
+});
+
 // 1. Settings. The page is the whole 1920x1080 stream frame.
 // Camera circle position comes from the URL: ?x=166&y=946&r=140
 const p = new URLSearchParams(location.search);
@@ -124,7 +135,7 @@ function frame(t) {
     ctx.restore();
   }
   rings.forEach((ring, k) => {
-    angles[k] += ring.speed * (1 + loud * 6);              // louder = faster
+    angles[k] += ring.speed * (1 + loud * 6) * FS;              // louder = faster
     drawRing(ring, angles[k], t);
   });
   requestAnimationFrame(frame);

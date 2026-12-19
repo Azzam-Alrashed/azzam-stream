@@ -14,6 +14,17 @@
 <body>
 <canvas id="c"></canvas>
 <script>
+// Performance: the stream runs at 30 fps, so draw at most 30 times a second.
+// FS = how many 60-fps frames passed (about 2), to keep animation speed the same.
+let FS = 1;
+const _raf = window.requestAnimationFrame.bind(window);
+const _lastT = new Map();
+window.requestAnimationFrame = cb => _raf(function step(t) {
+  const last = _lastT.get(cb) ?? t - 33;
+  if (t - last < 30) return _raf(step);
+  FS = Math.min(4, (t - last) / 16.67); _lastT.set(cb, t); cb(t);
+});
+
 const p = new URLSearchParams(location.search);
 const W = +p.get('w') || 1080, H = +p.get('h') || 1920;
 const TOP = +p.get('top') || 150, BOT = +p.get('bot') || 1250;
@@ -55,7 +66,7 @@ function band(y0, y1, fadeAt, t) {
     const base = y0 + k * h;
     const amp = (10 + 28 * Math.sin(k * Math.PI)) * (1 + loud * 3.5 + surge * 4);   // biggest mid-band; voice and gifts make it taller
     ctx.beginPath();
-    for (let x = 0; x <= W; x += 8) {
+    for (let x = 0; x <= W + 12; x += 12) {
       // three sine waves mixed together look organic instead of mechanical
       const y = base
         + Math.sin(x * 0.006 + t * 0.0009 + i * 0.35) * amp
@@ -114,7 +125,7 @@ function drawSea() {
   ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff';
   for (let i = drops.length - 1; i >= 0; i--) {             // falling raindrops
     const d = drops[i];
-    d.vy += 0.5; d.y += d.vy;
+    d.vy += 0.5 * FS; d.y += d.vy * FS;
     ctx.globalAlpha = 0.9;
     ctx.beginPath(); ctx.ellipse(d.x, d.y, 3, 7, 0, 0, Math.PI * 2); ctx.fill();
     if (d.y >= d.land) { ripples.push({ x: d.x, born: now, power: 0.35 }); drops.splice(i, 1); }
@@ -122,7 +133,7 @@ function drawSea() {
   for (let i = bubbles.length - 1; i >= 0; i--) {           // rising bubbles that pop
     const b = bubbles[i];
     if (!b.popped) {
-      b.y -= 3; b.x += Math.sin(b.y / 30) * 1.2;
+      b.y -= 3 * FS; b.x += Math.sin(b.y / 30) * 1.2 * FS;
       ctx.globalAlpha = 0.85; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.arc(b.x - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.2, 0, Math.PI * 2); ctx.fill();
@@ -146,7 +157,7 @@ function drawSea() {
     ctx.fillText('🎁 ' + surgeName, x, BOT + 230 + Math.sin(now / 200) * 20);
   }
   ctx.restore();
-  surge *= 0.992;                                          // a gift surge lasts a few seconds
+  surge *= Math.pow(0.992, FS);                                          // a gift surge lasts a few seconds
   while (ripples.length && now - ripples[0].born > 6000) ripples.shift();
 }
 
@@ -170,7 +181,7 @@ if (p.has('demo')) setInterval(() => onEvent({ type: ['chat', 'chat', 'like', 'j
 function frame(t) {
   now = t;
   listen();
-  phase += 16 * (1 + loud * 5);        // the waves' own clock runs faster while you talk
+  phase += 16 * (1 + loud * 5) * FS;        // the waves' own clock runs faster while you talk
   ctx.clearRect(0, 0, W, H);
   band(0, TOP, 'bottom', phase);
   band(BOT, H, 'top', phase);

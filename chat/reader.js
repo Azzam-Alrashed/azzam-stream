@@ -45,7 +45,10 @@ const saveStats = () => fs.writeFileSync(statsOut, JSON.stringify(stats));
 saveStats();
 live.on(WebcastEvent.ROOM_USER, d => { if (!global.ru) { global.ru = 1; console.log('ROOM_USER', JSON.stringify(d).slice(0, 400)); }
   stats.viewers = d.viewerCount ?? d.totalUser ?? d.total ?? stats.viewers; stats.peak = Math.max(stats.peak, stats.viewers); saveStats(); });
-live.on(WebcastEvent.LIKE, d => { stats.likes = d.totalLikeCount || stats.likes + (d.likeCount || 1); saveStats(); });
+live.on(WebcastEvent.LIKE, d => {
+  if (!global.lk) { global.lk = 1; const c = { ...d }; delete c.common; delete c.user; console.log('LIKE', JSON.stringify(c).slice(0, 400)); }
+  const total = +(d.total ?? d.totalLikeCount ?? d.totalLikes ?? 0);   // TikTok's own running total for the room
+  stats.likes = total > 0 ? Math.max(stats.likes, total) : stats.likes + (d.likeCount || d.count || 1); saveStats(); });
 live.on(WebcastEvent.CHAT, () => { stats.chats++; saveStats(); });
 live.on(WebcastEvent.MEMBER, () => { stats.joins++; saveStats(); });
 live.on(WebcastEvent.FOLLOW, () => { stats.follows++; saveStats(); });
@@ -58,7 +61,12 @@ function connect() {
     .then(s => { console.log('Connected to room', s.roomId);
       const r = s.roomInfo || {}; const t = r.create_time || r.start_time || (r.data && r.data.create_time);
       console.log('ROOMINFO', t, Object.keys(r).slice(0, 30).join(','));
-      if (t) { stats.start = t * 1000; saveStats(); } })
+      if (t) stats.start = t * 1000;
+      const rs = (r.data && r.data.stats) || r.stats || {}; console.log('ROOMSTATS', JSON.stringify(rs).slice(0, 300));
+      if (rs.like_count) stats.likes = Math.max(stats.likes, +rs.like_count);
+      if (rs.enter_count) stats.joins = Math.max(stats.joins, +rs.enter_count);   // TikTok's own totals since the live began
+      if (rs.follow_count) stats.follows = Math.max(stats.follows, +rs.follow_count);
+      saveStats(); })
     .catch(e => { console.error('Could not connect, retrying:', e.message); setTimeout(connect, 15000); });
 }
 connect();
