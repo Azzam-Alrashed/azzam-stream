@@ -79,7 +79,7 @@ function drawStats() {
     const pop = popAt[kind] ? Math.max(0, 1 - (now - popAt[kind]) / 900) : 0;
     const w = widths[i], x0 = px - w, sc = 1 + 0.18 * pop * Math.sin(pop * Math.PI);
     x.save(); x.translate(x0 + w / 2, SY); x.scale(sc, sc); x.translate(-(x0 + w / 2), -SY);
-    x.fillStyle = 'rgba(255,255,255,.16)'; x.beginPath(); x.roundRect(x0, SY - h / 2, w, h, 18); x.fill();   // glass button look
+    x.fillStyle = '#2a2a2a'; x.beginPath(); x.roundRect(x0, SY - h / 2, w, h, 18); x.fill();   // same gray as the bottom of the Claude window
     x.shadowColor = col; x.shadowBlur = pop * 30; x.strokeStyle = pop ? col : 'rgba(255,255,255,.38)'; x.lineWidth = 2.5 + pop * 2; x.stroke(); x.shadowBlur = 0;
     const ix = x0 + w - pad - 14;
     x.save(); x.translate(ix, SY); x.scale(1.4, 1.4);
