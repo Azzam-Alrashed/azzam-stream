@@ -38,10 +38,27 @@ live.on(WebcastEvent.GIFT, d => {
   addEvent('gift', nameOf(d), d.repeatCount || 1);
 });
 
+// Live stream stats for the stats strip: ../stats.json
+const statsOut = path.join(__dirname, '..', 'stats.json');
+const stats = { start: Date.now(), viewers: 0, peak: 0, likes: 0, chats: 0, gifts: 0, follows: 0, shares: 0, joins: 0 };
+const saveStats = () => fs.writeFileSync(statsOut, JSON.stringify(stats));
+saveStats();
+live.on(WebcastEvent.ROOM_USER, d => { if (!global.ru) { global.ru = 1; console.log('ROOM_USER', JSON.stringify(d).slice(0, 400)); }
+  stats.viewers = d.viewerCount ?? d.totalUser ?? d.total ?? stats.viewers; stats.peak = Math.max(stats.peak, stats.viewers); saveStats(); });
+live.on(WebcastEvent.LIKE, d => { stats.likes = d.totalLikeCount || stats.likes + (d.likeCount || 1); saveStats(); });
+live.on(WebcastEvent.CHAT, () => { stats.chats++; saveStats(); });
+live.on(WebcastEvent.MEMBER, () => { stats.joins++; saveStats(); });
+live.on(WebcastEvent.FOLLOW, () => { stats.follows++; saveStats(); });
+live.on(WebcastEvent.SHARE, () => { stats.shares++; saveStats(); });
+live.on(WebcastEvent.GIFT, d => { if (d.giftType === 1 && !d.repeatEnd) return; stats.gifts += d.repeatCount || 1; saveStats(); });
+
 // TikTok's sign server sometimes refuses; keep trying every 15 seconds.
 function connect() {
   live.connect()
-    .then(s => console.log('Connected to room', s.roomId))
+    .then(s => { console.log('Connected to room', s.roomId);
+      const r = s.roomInfo || {}; const t = r.create_time || r.start_time || (r.data && r.data.create_time);
+      console.log('ROOMINFO', t, Object.keys(r).slice(0, 30).join(','));
+      if (t) { stats.start = t * 1000; saveStats(); } })
     .catch(e => { console.error('Could not connect, retrying:', e.message); setTimeout(connect, 15000); });
 }
 connect();

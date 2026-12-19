@@ -25,7 +25,7 @@ function hit() {
   const n = performance.now(); keys.push(n);
   if (n - last > 1200) combo = 0; last = n; combo++; best = Math.max(best, combo);
   const dmg = Math.round((60 + Math.random() * 40) * (1 + wpm / 60)); score += dmg;
-  const hx = 80 + Math.random() * (RX - RR - 160), hy = BOT + 260 + Math.random() * 380;   // bottom area, left of the ring
+  const hx = 80 + Math.random() * (RX - RR - 160), hy = BOT + 400 + Math.random() * 260;   // bottom area, left of the ring
   freeze = Math.max(freeze, 1 + Math.floor(wpm / 50)); shake = Math.max(shake, 3 + wpm / 25);
   spark(hx, hy, 6 + wpm / 10, 5 + wpm / 15, wpm >= 90 ? ['#ffd23f', '#fff', '#3ff0ff'] : ['#fff', '#ffd23f']);
   nums.push({ x: hx, y: hy, v: dmg, c: wpm >= 120 ? '#3ff0ff' : wpm >= 60 ? '#ffd23f' : '#fff', l: 1, sz: 34 + Math.min(30, wpm / 4) });
@@ -40,6 +40,36 @@ setInterval(() => {
   }).catch(() => {});
 }, 50);
 if (p.has('demo')) setInterval(hit, 60000 / (+p.get('demo') * 5 || 500));
+
+// Stream stats strip (from the chat reader's stats.json), in the gap under Claude, left of the ring.
+const SY = +p.get('sy') || 1222;   // black gap between Claude window and waves
+let stats = null;
+setInterval(() => fetch('stats.json?' + Date.now()).then(r => r.json()).then(v => stats = v).catch(() => {}), 2000);
+const fmt = n => n >= 10000 ? (n / 1000).toFixed(1) + 'K' : String(n);
+function drawStats() {
+  if (!stats) return;
+  const secs = Math.max(0, Math.floor((Date.now() - stats.start) / 1000));
+  const time = String(Math.floor(secs / 3600)).padStart(2, '0') + ':' + String(Math.floor(secs / 60) % 60).padStart(2, '0');
+  // Only stats that have something to show; time and viewers always.
+  const items = [['مشاهد', stats.viewers, 1], ['إعجاب', fmt(stats.likes), stats.likes], ['رسالة', stats.chats, stats.chats],
+                 ['انضمام', stats.joins, stats.joins], ['متابع', '+' + stats.follows, stats.follows], ['هدية', stats.gifts, stats.gifts], ['وقت', time, 1]]
+                .filter(i => i[2]);
+  const cw = 92, left = 34, right = left + cw * items.length, y0 = SY - 26, h = 58;
+  const glow = 0.6 + 0.4 * Math.sin(tick * 0.05);
+  x.save();
+  x.fillStyle = 'rgba(0,0,0,.6)'; x.beginPath(); x.roundRect(left - 8, y0, right - left + 16, h, 29); x.fill();
+  const g = x.createLinearGradient(left, 0, right, 0); g.addColorStop(0, '#c04bff'); g.addColorStop(1, '#3ff0ff');   // ring colors
+  x.shadowColor = '#3ff0ff'; x.shadowBlur = 10 * glow; x.strokeStyle = g; x.lineWidth = 2; x.stroke(); x.shadowBlur = 0;
+  x.textAlign = 'center';
+  items.forEach(([label, val], i) => {
+    const cx = right - cw * i - cw / 2;   // Arabic order: first item on the right
+    if (i) { x.fillStyle = 'rgba(255,255,255,.15)'; x.fillRect(cx + cw / 2, y0 + 12, 1, h - 24); }
+    x.shadowColor = '#3ff0ff'; x.shadowBlur = 8;
+    x.font = '600 26px "SF Pro Rounded", "Helvetica Neue", sans-serif'; x.fillStyle = '#fff'; x.fillText(String(val), cx, SY + 2);
+    x.shadowBlur = 0; x.font = '18px "Geeza Pro", sans-serif'; x.fillStyle = '#9fe9ff'; x.fillText(label, cx, SY + 24);
+  });
+  x.restore();
+}
 
 function outline(t, px, py, fill, stroke, lw) { x.lineWidth = lw; x.strokeStyle = stroke; x.strokeText(t, px, py); x.fillStyle = fill; x.fillText(t, px, py); }
 
@@ -73,8 +103,8 @@ function loop() {
 
   // WPM under the ring.
   x.textAlign = 'center'; x.font = 'italic bold 56px Impact, sans-serif';
-  outline(Math.round(wpm), RX, RY + RR + 70, wpm >= 120 ? '#3ff0ff' : wpm >= 60 ? '#ffd23f' : '#fff', '#b0001e', 7);
-  x.font = 'bold 24px Impact, sans-serif'; x.fillStyle = '#ddd'; x.fillText(wpm >= 80 ? 'WPM · SUPER CHARGING' : 'WPM', RX, RY + RR + 98);
+  outline(Math.round(wpm), RX - RR - 70, RY + 40, wpm >= 120 ? '#3ff0ff' : wpm >= 60 ? '#ffd23f' : '#fff', '#b0001e', 7);
+  x.font = 'bold 24px Impact, sans-serif'; x.fillStyle = '#ddd'; x.fillText(wpm >= 80 ? 'WPM ⚡' : 'WPM', RX - RR - 70, RY + 68);
 
   parts.forEach(q => { q.x += q.vx; q.y += q.vy; q.vy += .25; q.l -= .022; x.globalAlpha = Math.max(0, q.l); x.fillStyle = q.c; x.fillRect(q.x, q.y, 6, 6); });
   parts = parts.filter(q => q.l > 0); if (parts.length > 900) parts.splice(0, parts.length - 900);
@@ -101,6 +131,7 @@ function loop() {
 
   if (flash > 0) { x.fillStyle = 'rgba(255,255,255,' + flash + ')'; x.fillRect(0, 0, W, H); flash *= .8; if (flash < .02) flash = 0; }
   x.restore();
+  drawStats();
   requestAnimationFrame(loop);
 }
 loop();
