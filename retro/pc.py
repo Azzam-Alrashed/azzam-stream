@@ -11,15 +11,21 @@ The code is read from its own folder and never copied here. In a git repo only c
 look like secrets, are not text or are very large are left out, and the list is printed at the start.
 
 Settings are optional: { "title", "prompt", "first": [files or folders to type first],
-"scenes": [{ "after": file, "run": command, "output": [lines] }] }.
+"scenes": [{ "after": file, "run": command, "output": [lines] }],
+"programs": { "folder", "build": [command], "run": [command], "type": text } }.
+
+"programs" are short programs the PC writes and really runs now and then. "build" runs once in the project's folder at
+the start, "run" runs each program ({file} is its name). Only the programs in that folder can be run, never text sent
+by a web page.
 """
-import argparse, fnmatch, json, pathlib, subprocess, sys
+import argparse, fnmatch, json, os, pathlib, shutil, signal, subprocess, sys, tempfile, threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = pathlib.Path(__file__).resolve().parent
 SECRET = ['.env*', '*.pem', '*.key', '*.p12', '*.pfx', 'id_rsa*', 'id_ed25519*', '*secret*', '*credential*', '.npmrc', '.netrc', 'phone.txt']
 SKIP = ['*.lock', 'package-lock.json', 'pnpm-lock.yaml', '*.min.js', '*.min.css', '*.map', '*.svg']   # nobody types these
 MAX_BYTES = 300_000
+RUN_SECONDS, RUN_LINES = 10, 40
 
 
 def fetch(source):
@@ -80,7 +86,45 @@ def typing_order(first):
     return order
 
 
-def load(folder, settings):
+class Programs:
+    """Short programs, kept in one folder, that the PC writes and then runs for real."""
+    def __init__(self, folder, settings, beside):
+        self.names, self.info = [], None
+        if not settings:
+            return
+        self.home = (beside / settings['folder']).resolve()
+        build = subprocess.run(settings['build'], cwd=folder, capture_output=True, text=True) if settings.get('build') else None
+        if build and build.returncode:
+            print('  the programs are off, the build failed:', *build.stderr.splitlines()[-3:], sep='\n    ')
+            return
+        tool, *rest = settings['run']
+        self.command = [str(folder / tool) if (folder / tool).is_file() else tool, *rest]
+        self.names = sorted(p.name for p in self.home.iterdir() if p.is_file() and not p.name.startswith('.'))
+        self.info = {'type': settings['type'], 'list': [{'name': n, 'text': (self.home / n).read_text('utf-8')} for n in self.names]}
+
+    busy = threading.Lock()         # one program at a time
+
+    def run(self, number):
+        """What the program really prints. It works in a temporary copy, so it cannot change the originals."""
+        with self.busy, tempfile.TemporaryDirectory() as room:
+            shutil.copytree(self.home, room, dirs_exist_ok=True)
+            with tempfile.TemporaryFile() as out:                                    # a file: endless output cannot fill the memory
+                command = [part.replace('{file}', self.names[number]) for part in self.command]
+                job = subprocess.Popen(command, cwd=room, stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True)
+                try:
+                    code = job.wait(RUN_SECONDS)
+                except subprocess.TimeoutExpired:
+                    code = None
+                finally:
+                    try: os.killpg(job.pid, signal.SIGKILL)                          # and anything it started
+                    except (ProcessLookupError, PermissionError): pass
+                    job.wait()
+                out.seek(0)
+                lines = out.read(20_000).decode('utf-8', 'replace').splitlines()[:RUN_LINES]
+        return {'code': code, 'lines': lines + ([] if code is not None else ['^C'])}
+
+
+def load(folder, settings, programs=None):
     files, texts = [], []
     for name in sorted(set(names(folder)), key=typing_order(settings.get('first', []))):
         text, problem = read(folder, name)
@@ -92,14 +136,14 @@ def load(folder, settings):
     if not files:
         sys.exit('there is nothing to type in that folder')
     name = folder.name.split('_')[-1]
-    project = {'id': str(folder), 'title': settings.get('title', name), 'scenes': settings.get('scenes', []), 'files': files,
+    project = {'id': str(folder), 'title': settings.get('title', name), 'scenes': settings.get('scenes', []), 'files': files, 'programs': programs,
                'prompt': settings.get('prompt', f'C:\\{name.upper()[:8]}>')}
     return json.dumps(project, ensure_ascii=False).encode(), texts
 
 
 class Handler(SimpleHTTPRequestHandler):
-    """The theme's own files, plus /project (the list), /project/<number> (one file) and /version and /release (for auto-reload)."""
-    project, texts = b'', []
+    """The theme's own files, plus /project (the list), /project/<number> (one file), /run/<number> (run a program) and /version and /release (for auto-reload)."""
+    project, texts, programs = b'', [], None
 
     def __init__(self, *args):
         super().__init__(*args, directory=str(HERE))
@@ -114,6 +158,11 @@ class Handler(SimpleHTTPRequestHandler):
             number = path.removeprefix('/project/')
             if number.isascii() and number.isdigit() and int(number) < len(self.texts):
                 return self.reply(self.texts[int(number)], 'text/plain')
+            return self.send_error(404)
+        if path.startswith('/run/'):
+            number = path.removeprefix('/run/')
+            if number.isascii() and number.isdigit() and int(number) < len(self.programs.names):
+                return self.reply(json.dumps(self.programs.run(int(number)), ensure_ascii=False).encode(), 'application/json')
             return self.send_error(404)
         if path == '/version':
             newest = max(p.stat().st_mtime for p in HERE.rglob('*') if p.is_file())
@@ -144,7 +193,9 @@ def main():
     ap.add_argument('--port', type=int, default=8770)
     args = ap.parse_args()
     settings = json.loads(args.settings.read_text('utf-8')) if args.settings else {}
-    Handler.project, Handler.texts = load(fetch(args.source), settings)
+    folder = fetch(args.source)
+    Handler.programs = Programs(folder, settings.get('programs'), args.settings.resolve().parent if args.settings else folder)
+    Handler.project, Handler.texts = load(folder, settings, Handler.programs.info)
     print(f'{len(Handler.texts)} files, {sum(map(len, Handler.texts)) // 1000} KB. Open http://127.0.0.1:{args.port}/stream.html', flush=True)
     ThreadingHTTPServer(('127.0.0.1', args.port), Handler).serve_forever()
 

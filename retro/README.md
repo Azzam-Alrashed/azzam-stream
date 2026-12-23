@@ -35,12 +35,19 @@ In the link, for example `stream.html?follow&speed=1.5&volume=0`. The full list 
 | `glitch` | seconds between screen glitches, about. 0 = none |
 | `camera` | 0 = no webcam window |
 | `lens` | which camera, by part of its name |
+| `programs` | minutes between small programs that are written and really run. 0 = none |
 | `label` | text in the status bar. It tells viewers the typing is simulated |
 | `start` | begin at this file |
 | `fresh` | start over instead of continuing where it stopped |
 | `source` | who is typing: `script` or `keyboard` |
 
 A project can have a settings file, passed with `--settings`: its title, which files to type first, and what the DOS screen shows after a file. See `settings/yasin.json`, whose outputs were recorded from the real compiler.
+
+## Small programs that really run
+
+Every ten minutes or so the PC saves its file, writes a short program, runs it and shows what it **really** printed, then goes back to the same line. The programs are the files in `programs/yasin/`, in order of name: add a file to add a program, then restart `pc.py`.
+
+The settings file says how: `"programs": { "folder", "build", "run", "type" }`. `build` runs once in the project's folder when `pc.py` starts, so only use it with code you trust. A program works in a temporary copy, is stopped after 10 seconds, and web pages can only ask for a program by its number.
 
 ## How it works
 

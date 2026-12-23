@@ -8,6 +8,7 @@ const defaults = {
   glitch: 13,            // seconds between screen glitches, about; the moment and the kind are random. 0 = none
   camera: true,          // the webcam window; 0 = no window
   lens: '',              // which camera, by a part of its name. Empty = the computer's first one
+  programs: 10,          // minutes between small programs that are written and really run. 0 = none
   label: 'محاكاة',        // shown in the status bar, so viewers know the typing is simulated
   start: '',             // begin at this file, e.g. start=compiler/src/lexer.c (for testing)
   fresh: false,          // true = forget where the script stopped and start from the first file

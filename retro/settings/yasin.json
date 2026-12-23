@@ -22,6 +22,12 @@
   "stdlib",
   "docs"
  ],
+ "programs": {
+  "folder": "../programs/yasin",
+  "build": ["make"],
+  "run": ["build/yasin", "شغّل", "{file}"],
+  "type": "yasin شغّل {file}"
+ },
  "scenes": [
   {
    "after": "compiler/src/text.c",
