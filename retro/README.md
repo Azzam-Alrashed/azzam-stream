@@ -17,6 +17,10 @@ To change the project, stop `pc.py`, start it with another folder or link, and r
 
 The code is read from its own folder and never copied here. In a git repo only committed files are typed. Files that look like secrets are left out, but **check the project yourself first: everything else in it is shown to viewers.**
 
+## Your camera
+
+The WEBCAM window is a see-through hole in the page. In LIVE Studio, put a camera source **below** the Link source in the list and place it over the window: x 684–936, y 316–740 on the 1080 × 1920 frame. Whatever lies behind the hole is visible to viewers, so keep other sources away from it. No camera? Add `&camera=0`.
+
 ## Settings
 
 In the link, for example `stream.html?follow&speed=1.5&volume=0`. The full list is in `js/config.js`:
@@ -27,6 +31,7 @@ In the link, for example `stream.html?follow&speed=1.5&volume=0`. The full list 
 | `typos` | mistakes per 100 letters; each is corrected |
 | `volume` | 0 = silent. LIVE Studio also needs "Turn on sound" |
 | `glitch` | seconds between screen glitches, about. 0 = none |
+| `camera` | 0 = no webcam window |
 | `label` | text in the status bar. It tells viewers the typing is simulated |
 | `start` | begin at this file |
 | `fresh` | start over instead of continuing where it stopped |
@@ -52,6 +57,7 @@ One source sends small events ("this key was pressed", "this file opened"). The 
 | `js/pc.js` | What is on the PC's screen, as data |
 | `js/screen.js`, `js/highlight.js`, `js/crt.js` | Draw it: text, colours, curved glass |
 | `js/keys.js`, `js/layout.js`, `assets/keys.json` | Press the keys in the photo |
+| `js/webcam.js` | The webcam window on the screen |
 | `js/room.js`, `js/sound.js` | Waves, floppy light, sounds |
 | `js/dev.js` | Reload the page after a change |
 

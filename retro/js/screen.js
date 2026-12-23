@@ -1,5 +1,6 @@
 // Draws what the PC shows (pc.js) onto a flat canvas in the style of a DOS code editor.
 import { highlight, languageOf } from './highlight.js';
+import { drawWindow } from './webcam.js';
 
 export const WIDTH = 882, HEIGHT = 756;
 const FONT = 'bold 29px Menlo, "Geeza Pro", monospace', LINE = 35, LEFT = 52, RIGHT = WIDTH - 52;
@@ -13,6 +14,7 @@ export class Screen {
     this.canvas = Object.assign(document.createElement('canvas'), { width: WIDTH, height: HEIGHT });
     this.ctx = this.canvas.getContext('2d', { alpha: false });
     this.layouts = [];              // finished lines of the open file, already coloured and wrapped
+    this.clear = null;              // the corner covered by the webcam window, see keepClear
     this.typedAt = 0;               // time of the last key, set by main.js
   }
 
@@ -21,6 +23,30 @@ export class Screen {
     ctx.font = FONT; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.direction = 'ltr';
     this.cursor = now % 1060 < 530 || now - this.typedAt < 400;          // steady while typing, blinking at rest
     if (pc.mode === 'shell') this.drawShell(pc); else if (pc.mode === 'files') this.drawFiles(pc, now); else this.drawEditor(pc, now);
+    if (this.clear) drawWindow(ctx, now);
+  }
+
+  // Something covers the top right corner, from x to the right edge and down to y: text stays out of it.
+  keepClear(x, y) { this.clear = { right: x - 20, bottom: y + 14 }; }
+
+  // How far right a row at this height may go.
+  rightAt(y) { return this.clear && y - LINE / 2 < this.clear.bottom ? this.clear.right : RIGHT; }
+
+  // Chooses the rows to show, the last line always included. Lines beside the covered corner are wrapped narrower.
+  // rowsOf(i, width) gives the rows of line i. Returns [{ parts, y }].
+  arrange(count, rowsOf, top, space) {
+    const width = row => this.rightAt(top + row * LINE) - LEFT - 6, all = [];
+    for (let i = 0; i < count && all.length <= space; i++) all.push(...rowsOf(i, width(all.length)));
+    if (all.length <= space) return all.map((parts, row) => ({ parts, y: top + row * LINE }));
+    // Too much for the screen: fill it from the bottom up.
+    const shown = [];
+    for (let i = count - 1, free = space; i >= 0 && free > 0; i--) {
+      let rows = rowsOf(i, RIGHT - LEFT - 6);
+      const first = Math.max(0, free - rows.length);
+      if (width(first) < RIGHT - LEFT - 6) rows = rowsOf(i, width(first));
+      for (const parts of rows.toReversed()) if (free > 0) shown.unshift({ parts, y: top + --free * LINE });
+    }
+    return shown;
   }
 
   box(x, y, w, h, colour) { this.ctx.fillStyle = colour; this.ctx.fillRect(x, y, w, h); }
@@ -51,9 +77,9 @@ export class Screen {
     const { ctx } = this, whole = parts.map(p => p.text).join('');
     if (prose && ARABIC.test(whole) && whole.search(ARABIC) < (whole.search(LATIN) + 1 || Infinity)) {     // an Arabic line starts at the right
       ctx.direction = 'rtl'; ctx.textAlign = 'right';
-      this.text(whole, RIGHT, y, COLOURS[parts[0].kind]);
+      this.text(whole, this.rightAt(y), y, COLOURS[parts[0].kind]);
       ctx.direction = 'ltr'; ctx.textAlign = 'left';
-      return RIGHT - ctx.measureText(whole).width - 20;
+      return this.rightAt(y) - ctx.measureText(whole).width - 20;
     }
     let x = LEFT;
     for (const { text, kind } of parts) {
@@ -78,9 +104,9 @@ export class Screen {
     this.frame(pc.path);
     if (this.path !== pc.path || this.layouts.length > pc.lines.length) { this.layouts = []; this.path = pc.path; }
     // Finished lines never change, so only new ones are worked out. The line being typed is done fresh each time.
-    const width = RIGHT - LEFT - 6, build = i => {
+    const build = i => {
       const { parts, open } = highlight(pc.lines[i], language, this.layouts[i - 1]?.open ?? false);
-      return { rows: this.wrap(parts, width), open, text: pc.lines[i] };
+      return { parts, open, text: pc.lines[i], rows: {} };              // rows: one set for each width it was needed at
     };
     const last = pc.lines.length - 1;
     while (this.layouts.length && this.layouts.at(-1).text !== pc.lines[this.layouts.length - 1]) this.layouts.pop();
@@ -88,12 +114,11 @@ export class Screen {
     while (this.layouts.length < last) this.layouts.push(build(this.layouts.length));
 
     const space = Math.floor((HEIGHT - 190) / LINE);
-    const visible = build(last).rows.map(parts => ({ parts }));
-    for (let i = last - 1; i >= 0 && visible.length < space; i--) visible.unshift(...this.layouts[i].rows.map(parts => ({ parts })));
-    const rows = visible.slice(-space);
-    let y = 122, x = LEFT;
-    for (const { parts } of rows) { x = parts.length ? this.row(parts, y, language.prose) : LEFT; y += LINE; }
-    this.cursorAt(x, y - LINE);
+    const typing = build(last);
+    const rowsOf = (i, width) => { const line = i === last ? typing : this.layouts[i]; return line.rows[width] ??= this.wrap(line.parts, width); };
+    let x = LEFT, end = 122;
+    for (const { parts, y } of this.arrange(pc.lines.length, rowsOf, 122, space)) { x = parts.length ? this.row(parts, y, language.prose) : LEFT; end = y; }
+    this.cursorAt(x, end);
 
     const percent = pc.total ? (100 * pc.done / pc.total).toFixed(1) + '%' : '';
     this.status(now < pc.savedUntil ? 'Saving...' : `Ln ${pc.lines.length}  Col ${pc.lines[last].length + 1}`, percent);
@@ -126,20 +151,20 @@ export class Screen {
     this.frame('Project');
     const space = Math.floor((HEIGHT - 190) / LINE), first = Math.max(0, Math.min(pc.current - 5, pc.list.length - space));
     pc.list.slice(first, first + space).forEach(({ path, done }, i) => {
-      const y = 122 + i * LINE, here = first + i === pc.current;
-      if (here) this.box(40, y - LINE / 2, WIDTH - 80, LINE, '#00a8a8');
+      const y = 122 + i * LINE, here = first + i === pc.current, right = this.rightAt(y);
+      if (here) this.box(40, y - LINE / 2, right + 12 - 40, LINE, '#00a8a8');
       this.text(done ? '√' : here ? '►' : '·', LEFT, y, here ? '#000' : done ? '#7dff9a' : GREY);
-      this.text(isolate(path), LEFT + 40, y, here ? '#000' : done ? '#9db8ff' : WHITE, RIGHT - LEFT - 40);
+      this.text(isolate(path), LEFT + 40, y, here ? '#000' : done ? '#9db8ff' : WHITE, right - LEFT - 40);
     });
     this.status(`File ${pc.current + 1} of ${pc.list.length}`, pc.total ? (100 * pc.done / pc.total).toFixed(1) + '%' : '');
   }
 
   drawShell(pc) {
     this.box(0, 0, WIDTH, HEIGHT, '#050505');
-    const line = pc.prompt + pc.input, space = Math.floor((HEIGHT - 90) / LINE), rows = [];
-    for (const text of [...pc.shellLines.slice(-space), line]) rows.push(...this.wrap(text ? [{ text, kind: 'text' }] : [], RIGHT - LEFT));
-    let y = 62, x = LEFT;
-    for (const parts of rows.slice(-space)) { x = parts.length ? this.row(parts, y, false) : LEFT; y += LINE; }
-    this.cursorAt(x, y - LINE);
+    const space = Math.floor((HEIGHT - 90) / LINE), lines = [...pc.shellLines.slice(-space), pc.prompt + pc.input];
+    const rowsOf = (i, width) => this.wrap(lines[i] ? [{ text: lines[i], kind: 'text' }] : [], width);
+    let x = LEFT, end = 62;
+    for (const { parts, y } of this.arrange(lines.length, rowsOf, 62, space)) { x = parts.length ? this.row(parts, y, false) : LEFT; end = y; }
+    this.cursorAt(x, end);
   }
 }

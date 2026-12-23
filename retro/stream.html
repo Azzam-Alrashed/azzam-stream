@@ -5,7 +5,7 @@
 <title>90s PC</title>
 <style>
   /* 1080x1920. The glass of the monitor is at x 99-980, y 305-1061: the part TikTok leaves clear. */
-  html, body { margin: 0; width: 1080px; height: 1920px; background: #000; overflow: hidden; }
+  html, body { margin: 0; width: 1080px; height: 1920px; background: transparent; overflow: hidden; }
   body { position: relative; }
   #pc { position: absolute; inset: 0; width: 1080px; height: 1920px; }
   /* The waves fade out before they reach the monitor. "screen" adds their light to the photo. */
@@ -21,15 +21,18 @@
   #keys { position: absolute; left: 0; top: 1365px; }
   #glass { position: absolute; left: 98px; top: 305px; width: 882px; height: 756px; border-radius: 22px; overflow: hidden; }
   #glass canvas { display: block; width: 100%; height: 100%; }
+  #room { position: absolute; inset: 0; width: 1080px; height: 1920px; isolation: isolate; }
 </style>
 </head>
 <body>
+<div id="room">
 <img id="pc" src="assets/pc.jpg" alt="">
 <canvas id="waves" width="1080" height="250"></canvas>
 <i id="floppy"></i>
 <i class="steam"></i><i class="steam"></i><i class="steam"></i>
 <canvas id="keys" width="1080" height="330"></canvas>
 <div id="glass"></div>
+</div>
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/dev.js"></script>
 </body>

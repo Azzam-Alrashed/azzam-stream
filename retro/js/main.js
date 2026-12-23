@@ -6,14 +6,20 @@ import { Keys } from './keys.js';
 import { CRT } from './crt.js';
 import { Room } from './room.js';
 import { Sound } from './sound.js';
+import { openPhoto, WINDOW, HOLE } from './webcam.js';
 import { script } from './sources/script.js';
 import { keyboard } from './sources/keyboard.js';
 
 const SOURCES = { script, keyboard };        // to add a source, write a file in sources/ and name it here
 
 const pc = new PC(), screen = new Screen();
+const glass = document.getElementById('glass');
+if (config.camera) {
+  openPhoto(document.getElementById('pc'));
+  screen.keepClear(WINDOW.x, WINDOW.y + WINDOW.h);
+}
 screen.label = config.source === 'script' ? config.label : '';
-const crt = new CRT(document.getElementById('glass'), screen.canvas, config.glitch);
+const crt = new CRT(glass, screen.canvas, config.glitch, config.camera ? HOLE : null);
 const room = new Room(document.getElementById('waves'), document.getElementById('floppy'));
 
 const photo = document.getElementById('pc');

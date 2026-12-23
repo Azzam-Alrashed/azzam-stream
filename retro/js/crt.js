@@ -5,7 +5,9 @@ const FRAGMENT = `
 precision mediump float;
 varying vec2 uv; uniform sampler2D picture; uniform vec2 size; uniform float time;
 uniform vec4 glitch;                                             // ripple, tear, slip: how strong (0 to 1). Last: where
+uniform vec4 hole;                                               // the webcam: x, y, width, height. Width 0 = none
 float rand(float n) { return fract(sin(n * 91.7) * 4375.5); }
+float dust(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec3 at(vec2 p) { return texture2D(picture, p).rgb; }
 void main() {
   vec2 c = uv * 2. - 1.;
@@ -25,22 +27,42 @@ void main() {
   vec3 glow = at(p + d * vec2(3., 1.)) + at(p + d * vec2(-3., -1.)) + at(p + d * vec2(1., -4.)) + at(p + d * vec2(-1., 4.))
             + at(p + d * vec2(7., 0.)) + at(p + d * vec2(-7., 0.)) + at(p + d * vec2(0., 8.)) + at(p + d * vec2(0., -8.));
   vec3 colour = sharp + glow * .045;
-  colour *= .90 + .10 * sin(p.y * size.y * 2.0944);              // one scan line every 3 pixels
-  colour *= 1. - .30 * dot(c * c, c * c);                        // darker corners
-  colour *= .985 + .015 * sin(time * 9.);                        // the hum of the tube, barely there
+  // Inside the webcam's hole the glass is see-through (alpha 0) and only a cheap camera's faults are drawn:
+  // a green cast, coarse grain, blocky patches, a slow dark bar and short bursts of static.
+  float solid = 1.;
+  vec2 q = (p - hole.xy) / max(hole.zw, vec2(.0001));
+  if (hole.z > 0. && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) {
+    float tick = floor(time * 12.), slot = floor(time / 9.), when = fract(time / 9.) - rand(slot) * .9;
+    vec2 cell = floor(q * vec2(119., 85.));
+    float grain = dust(cell + tick * 1.7), patchy = step(.86, dust(floor(cell / 7.) + floor(time * 1.5) * 3.1));
+    float veil = .14 + .15 * dust(cell - tick * 2.3) + .13 * patchy;
+    if (when > 0. && when < .04 && abs(q.y - rand(slot + .5)) < .09) veil = .3 + .4 * grain;
+    float stamp = smoothstep(.25, .6, sharp.r);                                          // the date
+    colour = mix(vec3(.66, .84, .60) * grain * veil, sharp, stamp) + glow * .03 + vec3(.012, .02, .07);
+    solid = max(veil, stamp);
+    vec2 rim = smoothstep(vec2(0.), vec2(.05, .07), q) * smoothstep(vec2(0.), vec2(.05, .07), 1. - q);
+    float bar = 1. - .16 * smoothstep(.13, 0., abs(fract(-time / 7.) * 1.4 - .2 - q.y)), shade = bar * mix(.5, 1., rim.x * rim.y);
+    colour *= shade; solid = 1. - (1. - solid) * shade;
+  }
+  float light = .90 + .10 * sin(p.y * size.y * 2.0944);              // one scan line every 3 pixels
+  light *= 1. - .30 * dot(c * c, c * c);                        // darker corners
+  light *= .985 + .015 * sin(time * 9.);                        // the hum of the tube, barely there
+  colour *= light * edge.x * edge.y;                             // what dims the picture dims the camera behind it too
+  solid = 1. - (1. - solid) * light * edge.x * edge.y;
   colour += vec3(.02, .025, .04) * smoothstep(1.3, .2, length(c - vec2(-.55, .75)));   // room light on the glass
   colour += .10 * glitch.y * strip * rand(p.x * 300. + floor(p.y * 250.) * 7. + floor(time * 24.));   // snow in the torn strip
-  gl_FragColor = vec4(colour * edge.x * edge.y, 1.);
+  gl_FragColor = vec4(colour, solid);
 }`;
 
 export class CRT {
   // holder: the element on the page. picture: the flat canvas. every: seconds between glitches, about (0 = none)
-  constructor(holder, picture, every) {
-    Object.assign(this, { picture, every, next: 0 });
+  // hole: the see-through part, in pixels of the picture, or null
+  constructor(holder, picture, every, hole) {
+    Object.assign(this, { picture, every, hole, next: 0 });
     this.canvas = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height });
     this.canvas.addEventListener('webglcontextlost', e => e.preventDefault());
     this.canvas.addEventListener('webglcontextrestored', () => this.start());
-    this.gl = this.canvas.getContext('webgl', { alpha: false, antialias: false });
+    this.gl = this.canvas.getContext('webgl', { antialias: false });
     holder.append(this.gl && this.start() ? this.canvas : picture);
   }
 
@@ -63,6 +85,10 @@ export class CRT {
       gl.texParameteri(gl.TEXTURE_2D, name, value);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.uniform2f(gl.getUniformLocation(program, 'size'), picture.width, picture.height);
+    if (this.hole) {
+      const { x, y, w, h } = this.hole, W = picture.width, H = picture.height;
+      gl.uniform4f(gl.getUniformLocation(program, 'hole'), x / W, 1 - (y + h) / H, w / W, h / H);
+    }
     this.time = gl.getUniformLocation(program, 'time');
     this.glitch = gl.getUniformLocation(program, 'glitch');
     return true;
