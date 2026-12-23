@@ -1,6 +1,7 @@
 // Draws what the PC shows (pc.js) onto a flat canvas in the style of a DOS code editor.
 import { highlight, languageOf } from './highlight.js';
 import { drawWindow } from './webcam.js';
+import { drawBrowser } from './browser.js';
 
 export const WIDTH = 882, HEIGHT = 756;
 const FONT = 'bold 29px Menlo, "Geeza Pro", monospace', LINE = 35, LEFT = 52, RIGHT = WIDTH - 52;
@@ -22,7 +23,9 @@ export class Screen {
     const { ctx } = this;
     ctx.font = FONT; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.direction = 'ltr';
     this.cursor = now % 1060 < 530 || now - this.typedAt < 400;          // steady while typing, blinking at rest
-    if (pc.mode === 'shell') this.drawShell(pc); else if (pc.mode === 'files') this.drawFiles(pc, now); else this.drawEditor(pc, now);
+    if (pc.mode === 'shell') this.drawShell(pc); else if (pc.mode === 'files') this.drawFiles(pc, now);
+    else if (pc.mode === 'browser') drawBrowser(ctx, pc.page, now, isolate(this.label ?? ''));
+    else this.drawEditor(pc, now);
     if (this.clear) drawWindow(ctx, now);
   }
 

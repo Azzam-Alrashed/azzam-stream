@@ -49,6 +49,10 @@ Every ten minutes or so the PC saves its file, writes a short program, runs it a
 
 The settings file says how: `"programs": { "folder", "build", "run", "type" }`. `build` runs once in the project's folder when `pc.py` starts, so only use it with code you trust. A program works in a temporary copy, is stopped after 10 seconds, and web pages can only ask for a program by its number.
 
+## A project that makes a web page
+
+`settings/yasin-site.json` types out [yasin-site](https://github.com/Azzam-Alrashed/yasin-site), builds it, and opens the page it **really** made in a 90s web browser: first without its style, later with it. `"site": { "build", "page", "style", "url" }` says how to make the page, and a scene with `"browse": "plain"` or `"styled"` opens it. The page is shown as a still picture. `build` runs the project's own code, so only use it with code you trust.
+
 ## How it works
 
 One source sends small events ("this key was pressed", "this file opened"). The screen, keyboard and sound each react to them, and none of them knows who is typing.
@@ -68,6 +72,7 @@ One source sends small events ("this key was pressed", "this file opened"). The 
 | `js/screen.js`, `js/highlight.js`, `js/crt.js` | Draw it: text, colours, curved glass |
 | `js/keys.js`, `js/layout.js`, `assets/keys.json` | Press the keys in the photo |
 | `js/webcam.js` | The webcam window on the screen |
+| `js/browser.js` | The 90s web browser, for a project that makes a web page |
 | `js/room.js`, `js/sound.js` | Waves, floppy light, sounds |
 | `js/dev.js` | Reload the page after a change |
 

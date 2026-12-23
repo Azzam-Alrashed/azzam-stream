@@ -1,0 +1,48 @@
+{
+ "title": "موقع ياسين",
+ "prompt": "C:\\SITE>",
+ "first": [
+  "build.sh",
+  "أمثلة",
+  "تثبيت.txt",
+  "موقع.يس",
+  "site/style.css",
+  "test.sh",
+  "README.md"
+ ],
+ "site": {
+  "build": [
+   "./build.sh"
+  ],
+  "page": "site/index.html",
+  "style": "site/style.css",
+  "url": "azzam-alrashed.github.io/yasin-site"
+ },
+ "scenes": [
+  {
+   "after": "موقع.يس",
+   "run": "./build.sh"
+  },
+  {
+   "after": "موقع.يس",
+   "run": "web azzam-alrashed.github.io/yasin-site",
+   "browse": "plain"
+  },
+  {
+   "after": "site/style.css",
+   "run": "./build.sh"
+  },
+  {
+   "after": "site/style.css",
+   "run": "web azzam-alrashed.github.io/yasin-site",
+   "browse": "styled"
+  },
+  {
+   "after": "test.sh",
+   "run": "./test.sh",
+   "output": [
+    "the page is complete"
+   ]
+  }
+ ]
+}

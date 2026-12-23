@@ -12,11 +12,15 @@ look like secrets, are not text or are very large are left out, and the list is 
 
 Settings are optional: { "title", "prompt", "first": [files or folders to type first],
 "scenes": [{ "after": file, "run": command, "output": [lines] }],
-"programs": { "folder", "build": [command], "run": [command], "type": text } }.
+"programs": { "folder", "build": [command], "run": [command], "type": text },
+"site": { "build": [command], "page": file, "style": file, "url": text } }.
 
 "programs" are short programs the PC writes and really runs now and then. "build" runs once in the project's folder at
 the start, "run" runs each program ({file} is its name). Only the programs in that folder can be run, never text sent
 by a web page.
+
+"site" is for a project that makes a web page. "build" runs once in the project's folder at the start, and a scene with
+"browse": "plain" or "styled" then opens the page in the PC's web browser, without or with its style.
 """
 import argparse, fnmatch, json, os, pathlib, shutil, signal, subprocess, sys, tempfile, threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -124,6 +128,17 @@ class Programs:
         return {'code': code, 'lines': lines + ([] if code is not None else ['^C'])}
 
 
+def built_site(folder, site):
+    """The page the project really makes, for the PC's web browser. None when there is none."""
+    if not site:
+        return None
+    build = subprocess.run(site['build'], cwd=folder, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if build.returncode:
+        print('  the web browser is off, the build failed:', *build.stderr.splitlines()[-3:], sep='\n    ')
+        return None
+    return {'url': site['url'], 'html': (folder / site['page']).read_text('utf-8'), 'css': (folder / site['style']).read_text('utf-8')}
+
+
 def load(folder, settings, programs=None):
     files, texts = [], []
     for name in sorted(set(names(folder)), key=typing_order(settings.get('first', []))):
@@ -142,8 +157,8 @@ def load(folder, settings, programs=None):
 
 
 class Handler(SimpleHTTPRequestHandler):
-    """The theme's own files, plus /project (the list), /project/<number> (one file), /run/<number> (run a program) and /version and /release (for auto-reload)."""
-    project, texts, programs = b'', [], None
+    """The theme's own files, plus /project (the list), /project/<number> (one file), /run/<number> (run a program), /site (the page for the web browser) and /version and /release (for auto-reload)."""
+    project, texts, programs, site = b'', [], None, None
 
     def __init__(self, *args):
         super().__init__(*args, directory=str(HERE))
@@ -164,6 +179,8 @@ class Handler(SimpleHTTPRequestHandler):
             if number.isascii() and number.isdigit() and int(number) < len(self.programs.names):
                 return self.reply(json.dumps(self.programs.run(int(number)), ensure_ascii=False).encode(), 'application/json')
             return self.send_error(404)
+        if path == '/site':
+            return self.reply(json.dumps(self.site, ensure_ascii=False).encode(), 'application/json') if self.site else self.send_error(404)
         if path == '/version':
             newest = max(p.stat().st_mtime for p in HERE.rglob('*') if p.is_file())
             return self.reply(str(newest).encode(), 'text/plain')
@@ -195,6 +212,7 @@ def main():
     settings = json.loads(args.settings.read_text('utf-8')) if args.settings else {}
     folder = fetch(args.source)
     Handler.programs = Programs(folder, settings.get('programs'), args.settings.resolve().parent if args.settings else folder)
+    Handler.site = built_site(folder, settings.get('site'))
     Handler.project, Handler.texts = load(folder, settings, Handler.programs.info)
     print(f'{len(Handler.texts)} files, {sum(map(len, Handler.texts)) // 1000} KB. Open http://127.0.0.1:{args.port}/stream.html', flush=True)
     ThreadingHTTPServer(('127.0.0.1', args.port), Handler).serve_forever()

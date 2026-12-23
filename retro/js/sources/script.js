@@ -1,7 +1,8 @@
 // Source "script": types out the project that pc.py was pointed at, file after file, then starts again.
 // It remembers its place, so a page reload carries on in the middle of the same line.
-import { key, open, restore, save, shell, print, files, progress } from '../events.js';
+import { key, open, restore, save, shell, print, browse, files, progress } from '../events.js';
 import { type } from '../typist.js';
+import { prepare } from '../browser.js';
 
 const step = (event, wait = 0) => ({ event, wait });
 
@@ -16,7 +17,7 @@ async function load(url) {
   }
 }
 
-export async function* script({ typos, start, fresh, programs: minutes }) {
+export async function* script({ typos, start, fresh, speed, programs: minutes }) {
   const { id, title, prompt, scenes = [], programs, files: list } = await (await load('project')).json();
   const total = list.reduce((sum, file) => sum + file.chars, 0);
   const read = async file => (await load(file.text)).text();
@@ -114,10 +115,14 @@ export async function* script({ typos, start, fresh, programs: minutes }) {
       const runs = scenes.filter(scene => scene.after === file.path);
       if (!runs.length) continue;
       yield step(shell(prompt), 400);
-      for (const { run, output = [] } of runs) {
+      for (const { run, output = [], browse: look } of runs) {
         yield step(shell(prompt), 700);
         yield* command(run);
         for (const line of output) yield step(print(line), 220);
+        const visit = look ? await prepare(look) : 0;
+        if (!visit) continue;
+        yield step(browse(look), 700);
+        yield step(shell(prompt), visit * speed);                         // a page is read at the same pace at any speed
       }
       yield step(shell(prompt), 600);
       yield* later(command('edit'), 2600);

@@ -9,6 +9,7 @@
 //   save()               the file is saved: the floppy drive works for a moment
 //   shell(prompt)        the DOS screen appears with this prompt; keys now go to its command line
 //   print(lines)         a program writes lines on the DOS screen
+//   browse(look)         the web browser opens the project's page, 'plain' or 'styled' (see browser.js)
 //   files(list, current) the project window: list = [{ path, done }], current = index of the next file
 //   progress(done, total) how much of the project is written, in characters
 export const key = (text, name = '') => ({ type: 'key', text, key: name });
@@ -17,5 +18,6 @@ export const restore = text => ({ type: 'restore', text });
 export const save = () => ({ type: 'save' });
 export const shell = prompt => ({ type: 'shell', prompt });
 export const print = (...lines) => ({ type: 'print', lines });
+export const browse = look => ({ type: 'browse', look });
 export const files = (list, current) => ({ type: 'files', list, current });
 export const progress = (done, total) => ({ type: 'progress', done, total });

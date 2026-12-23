@@ -1,9 +1,10 @@
 // What the computer has in memory: which screen is showing and the text on it. Only data, no drawing.
 export class PC {
-  mode = 'shell';                   // 'shell' (DOS), 'files' (project window) or 'editor'
+  mode = 'shell';                   // 'shell' (DOS), 'files' (project window), 'editor' or 'browser'
   path = '';
   lines = [''];                     // the open file; you always write at its end
   shellLines = [];                  // finished lines on the DOS screen
+  page = null;                      // web browser: { look, since }
   prompt = '';
   input = '';                       // what is typed after the prompt
   list = []; current = 0;           // project window
@@ -16,6 +17,7 @@ export class PC {
       case 'restore': this.lines = event.text.replaceAll('\t', '    ').split('\n'); break;
       case 'save': this.savedUntil = performance.now() + 1500; break;
       case 'files': this.mode = 'files'; this.list = event.list; this.current = event.current; break;
+      case 'browse': this.mode = 'browser'; this.page = { look: event.look, since: performance.now() }; break;
       case 'progress': this.done = event.done; this.total = event.total; break;
       case 'print': this.shellLines.push(...event.lines); break;
       case 'shell':
@@ -28,7 +30,7 @@ export class PC {
   }
 
   press({ text, key }) {
-    if (this.mode === 'files') return;
+    if (this.mode === 'files' || this.mode === 'browser') return;
     const shell = this.mode === 'shell';
     const line = shell ? this.input : this.lines.at(-1);
     const write = value => { if (shell) this.input = value; else this.lines[this.lines.length - 1] = value; };
