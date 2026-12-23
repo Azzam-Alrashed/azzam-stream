@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Local data test</title>
+<style>body { margin: 0; background: #000; color: #fff; font: bold 80px system-ui; padding: 400px 120px; }</style></head>
+<body><div id="out">testing…</div>
+<script>
+// Can this public page read the typing server on this Mac? Add it as a Link source in LIVE Studio to find out.
+const out = document.getElementById('out');
+setInterval(() => fetch('http://127.0.0.1:8766/keys').then(r => r.text())
+  .then(v => { out.textContent = 'WORKS: ' + v + ' keys'; out.style.color = '#4f4'; })
+  .catch(e => { out.textContent = 'BLOCKED: ' + e.message; out.style.color = '#f44'; }), 1000);
+</script></body></html>
