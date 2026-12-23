@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>90s PC</title>
+<style>
+  /* 1080x1920. The glass of the monitor is at x 99-980, y 305-1061: the part TikTok leaves clear. */
+  html, body { margin: 0; width: 1080px; height: 1920px; background: #000; overflow: hidden; }
+  body { position: relative; }
+  #pc { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+  /* The waves fade out before they reach the monitor. "screen" adds their light to the photo. */
+  #waves { position: absolute; left: 0; top: 0; mix-blend-mode: screen; mask: linear-gradient(#000 70%, transparent 95%); }
+  #floppy { position: absolute; left: 738px; top: 1280px; width: 18px; height: 11px; border-radius: 3px; opacity: 0;
+            background: #ffb03a; box-shadow: 0 0 16px 5px rgba(255,150,30,.75); }
+  /* Steam from the mug: three soft puffs that rise and fade, each starting later than the one before. */
+  .steam { position: absolute; left: 806px; top: 1640px; width: 46px; height: 90px; border-radius: 50%; filter: blur(13px);
+           background: rgba(255,255,255,.34); opacity: 0; animation: rise 7s linear infinite; }
+  .steam:nth-of-type(3) { left: 826px; animation-delay: -2.3s; } .steam:nth-of-type(4) { left: 790px; animation-delay: -4.6s; }
+  @keyframes rise { 0% { transform: translateY(40px) scale(.6); opacity: 0; } 25% { opacity: .75; }
+                    100% { transform: translate(18px, -130px) scale(1.5, 1.9) rotate(14deg); opacity: 0; } }
+  #keys { position: absolute; left: 0; top: 1365px; }
+  #glass { position: absolute; left: 98px; top: 305px; width: 882px; height: 756px; border-radius: 22px; overflow: hidden; }
+  #glass canvas { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<img id="pc" src="assets/pc.jpg" alt="">
+<canvas id="waves" width="1080" height="250"></canvas>
+<i id="floppy"></i>
+<i class="steam"></i><i class="steam"></i><i class="steam"></i>
+<canvas id="keys" width="1080" height="330"></canvas>
+<div id="glass"></div>
+<script type="module" src="js/main.js"></script>
+<script type="module" src="js/dev.js"></script>
+</body>
+</html>

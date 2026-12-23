@@ -1,0 +1,62 @@
+# 90s PC
+
+A livestream theme: an old PC in a dark room writes a whole program by itself, file by file. The keys press, the screen glows, the floppy drive saves. Point it at **any** source code.
+
+## Use it
+
+```bash
+python3 retro/pc.py ~/code/my-app
+python3 retro/pc.py https://github.com/someone/project
+```
+
+Then add this **Link** source in TikTok LIVE Studio at 1080 × 1920. The link stays the same whatever the project is:
+
+    http://127.0.0.1:8770/stream.html?follow
+
+To change the project, stop `pc.py`, start it with another folder or link, and run `touch retro/.release` to reload the live page.
+
+The code is read from its own folder and never copied here. In a git repo only committed files are typed. Files that look like secrets are left out, but **check the project yourself first: everything else in it is shown to viewers.**
+
+## Settings
+
+In the link, for example `stream.html?follow&speed=1.5&volume=0`. The full list is in `js/config.js`:
+
+| Name | Meaning |
+|---|---|
+| `speed` | 2 = twice as fast |
+| `typos` | mistakes per 100 letters; each is corrected |
+| `volume` | 0 = silent. LIVE Studio also needs "Turn on sound" |
+| `glitch` | seconds between screen glitches, about. 0 = none |
+| `label` | text in the status bar. It tells viewers the typing is simulated |
+| `start` | begin at this file |
+| `fresh` | start over instead of continuing where it stopped |
+| `source` | who is typing: `script` or `keyboard` |
+
+A project can have a settings file, passed with `--settings`: its title, which files to type first, and what the DOS screen shows after a file. See `settings/yasin.json`, whose outputs were recorded from the real compiler.
+
+## How it works
+
+One source sends small events ("this key was pressed", "this file opened"). The screen, keyboard and sound each react to them, and none of them knows who is typing.
+
+    pc.py ──► sources/script.js ──► typist.js ──► events ──► pc.js ──► screen.js ──► crt.js
+              sources/keyboard.js ─────────────►    │
+                                                    ├──► keys.js
+                                                    └──► sound.js
+
+| File | Job |
+|---|---|
+| `pc.py` | Reads the project and serves the page |
+| `js/events.js` | The list of events. Start here |
+| `js/typist.js` | Turns text into human-looking key presses |
+| `js/sources/` | Who is typing |
+| `js/pc.js` | What is on the PC's screen, as data |
+| `js/screen.js`, `js/highlight.js`, `js/crt.js` | Draw it: text, colours, curved glass |
+| `js/keys.js`, `js/layout.js`, `assets/keys.json` | Press the keys in the photo |
+| `js/room.js`, `js/sound.js` | Waves, floppy light, sounds |
+| `js/dev.js` | Reload the page after a change |
+
+## Next: your own typing, live
+
+`source=keyboard` already shows what you type into the page itself. To show what you write in your real editor, add one file to `js/sources/` that turns it into the same events. Nothing else has to change.
+
+**Follow one project folder in your editor, not every key on the Mac.** A system-wide key logger would also show your passwords and private messages to viewers.

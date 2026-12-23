@@ -1,0 +1,145 @@
+// Draws what the PC shows (pc.js) onto a flat canvas in the style of a DOS code editor.
+import { highlight, languageOf } from './highlight.js';
+
+export const WIDTH = 882, HEIGHT = 756;
+const FONT = 'bold 29px Menlo, "Geeza Pro", monospace', LINE = 35, LEFT = 52, RIGHT = WIDTH - 52;
+const BLUE = '#0000a8', GREY = '#b8b8b8', WHITE = '#ffffff', YELLOW = '#ffff55', CYAN = '#55ffff';
+const COLOURS = { text: '#f0f0f0', keyword: YELLOW, string: '#7dff9a', comment: '#8fb4e8', number: CYAN, directive: '#ff9ad5' };
+const ARABIC = /[\u0591-\u08ff\ufb1d-\ufefc]/, LATIN = /[A-Za-z]/;
+const isolate = text => (ARABIC.test(text) ? '\u2068' + text + '\u2069' : text);     // Arabic keeps its own order inside a line of code
+
+export class Screen {
+  constructor() {
+    this.canvas = Object.assign(document.createElement('canvas'), { width: WIDTH, height: HEIGHT });
+    this.ctx = this.canvas.getContext('2d', { alpha: false });
+    this.layouts = [];              // finished lines of the open file, already coloured and wrapped
+    this.typedAt = 0;               // time of the last key, set by main.js
+  }
+
+  draw(pc, now) {
+    const { ctx } = this;
+    ctx.font = FONT; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.direction = 'ltr';
+    this.cursor = now % 1060 < 530 || now - this.typedAt < 400;          // steady while typing, blinking at rest
+    if (pc.mode === 'shell') this.drawShell(pc); else if (pc.mode === 'files') this.drawFiles(pc, now); else this.drawEditor(pc, now);
+  }
+
+  box(x, y, w, h, colour) { this.ctx.fillStyle = colour; this.ctx.fillRect(x, y, w, h); }
+  text(text, x, y, colour, width) { this.ctx.fillStyle = colour; this.ctx.fillText(text, x, y, width); }
+
+  // ---------- Text rows ----------
+  // Breaks coloured parts into rows that fit. A row is [{ text, kind }].
+  wrap(parts, width) {
+    const rows = [[]]; let used = 0;
+    for (const { text, kind } of parts)
+      for (let word of text.match(/\s+|\S+/g) ?? []) {
+        let size = this.ctx.measureText(word).width;
+        if (used + size > width && used > 0 && word.trim()) { rows.push([]); used = 0; }
+        while (size > width) {                                           // one endless word: cut it
+          const fits = Math.max(1, Math.floor(word.length * width / size) - 1);
+          rows.at(-1).push({ text: word.slice(0, fits), kind }); rows.push([]);
+          word = word.slice(fits); size = this.ctx.measureText(word).width;
+        }
+        const last = rows.at(-1).at(-1);
+        if (last?.kind === kind) last.text += word; else rows.at(-1).push({ text: word, kind });
+        used += size;
+      }
+    return rows;
+  }
+
+  // Draws one row and returns where the cursor belongs after its last character.
+  row(parts, y, prose) {
+    const { ctx } = this, whole = parts.map(p => p.text).join('');
+    if (prose && ARABIC.test(whole) && whole.search(ARABIC) < (whole.search(LATIN) + 1 || Infinity)) {     // an Arabic line starts at the right
+      ctx.direction = 'rtl'; ctx.textAlign = 'right';
+      this.text(whole, RIGHT, y, COLOURS[parts[0].kind]);
+      ctx.direction = 'ltr'; ctx.textAlign = 'left';
+      return RIGHT - ctx.measureText(whole).width - 20;
+    }
+    let x = LEFT;
+    for (const { text, kind } of parts) {
+      // Keep the signs around Arabic (quotes, comment marks) in place and isolate only the words.
+      const [, before, words, after] = text.match(/^((?:\/\*|\/\/|#|\*|["'\s])*)([^]*?)((?:\*\/|\\n|["'\s])*)$/);
+      for (const piece of [before, isolate(words), after]) {
+        if (!piece) continue;
+        this.text(piece, x, y, COLOURS[kind]);
+        const w = ctx.measureText(piece).width;
+        if (piece === isolate(words) && ARABIC.test(piece) && !after && parts.at(-1).text === text) return x - 2 < LEFT ? LEFT - 18 : x - 18;
+        x += w;
+      }
+    }
+    return x + 1;
+  }
+
+  cursorAt(x, y) { if (this.cursor) this.box(Math.min(x, RIGHT + 2), y - 15, 17, 30, WHITE); }
+
+  // ---------- The three screens ----------
+  drawEditor(pc, now) {
+    const { ctx } = this, language = languageOf(pc.path);
+    this.frame(pc.path);
+    if (this.path !== pc.path || this.layouts.length > pc.lines.length) { this.layouts = []; this.path = pc.path; }
+    // Finished lines never change, so only new ones are worked out. The line being typed is done fresh each time.
+    const width = RIGHT - LEFT - 6, build = i => {
+      const { parts, open } = highlight(pc.lines[i], language, this.layouts[i - 1]?.open ?? false);
+      return { rows: this.wrap(parts, width), open, text: pc.lines[i] };
+    };
+    const last = pc.lines.length - 1;
+    while (this.layouts.length && this.layouts.at(-1).text !== pc.lines[this.layouts.length - 1]) this.layouts.pop();
+    this.layouts.length = Math.min(this.layouts.length, last);
+    while (this.layouts.length < last) this.layouts.push(build(this.layouts.length));
+
+    const space = Math.floor((HEIGHT - 190) / LINE);
+    const visible = build(last).rows.map(parts => ({ parts }));
+    for (let i = last - 1; i >= 0 && visible.length < space; i--) visible.unshift(...this.layouts[i].rows.map(parts => ({ parts })));
+    const rows = visible.slice(-space);
+    let y = 122, x = LEFT;
+    for (const { parts } of rows) { x = parts.length ? this.row(parts, y, language.prose) : LEFT; y += LINE; }
+    this.cursorAt(x, y - LINE);
+
+    const percent = pc.total ? (100 * pc.done / pc.total).toFixed(1) + '%' : '';
+    this.status(now < pc.savedUntil ? 'Saving...' : `Ln ${pc.lines.length}  Col ${pc.lines[last].length + 1}`, percent);
+  }
+
+  frame(title) {
+    const { ctx } = this;
+    this.box(0, 0, WIDTH, HEIGHT, BLUE);
+    this.box(0, 0, WIDTH, 54, GREY);
+    ['File', 'Edit', 'Search', 'Run', 'Compile', 'Debug'].forEach((name, i) => {
+      const x = 44 + [0, 106, 212, 354, 442, 602][i];
+      this.text(name, x, 32, '#000'); this.text(name[0], x, 32, '#a80000');
+    });
+    ctx.strokeStyle = GREY; ctx.lineWidth = 3;
+    ctx.strokeRect(26, 78, WIDTH - 52, HEIGHT - 146); ctx.strokeRect(33, 85, WIDTH - 66, HEIGHT - 160);
+    const w = Math.min(ctx.measureText(title).width, WIDTH - 200);
+    this.box((WIDTH - w) / 2 - 16, 68, w + 32, 28, BLUE);
+    this.text(isolate(title), (WIDTH - w) / 2, 80, WHITE, w);
+  }
+
+  status(left, right) {
+    this.box(0, HEIGHT - 50, WIDTH, 50, GREY);
+    this.text(left, 44, HEIGHT - 28, '#000');
+    const label = isolate(this.label ?? '');
+    this.text(label, WIDTH / 2 + 30, HEIGHT - 28, '#a80000');
+    this.text(right, WIDTH - 44 - this.ctx.measureText(right).width, HEIGHT - 28, '#000');
+  }
+
+  drawFiles(pc, now) {
+    this.frame('Project');
+    const space = Math.floor((HEIGHT - 190) / LINE), first = Math.max(0, Math.min(pc.current - 5, pc.list.length - space));
+    pc.list.slice(first, first + space).forEach(({ path, done }, i) => {
+      const y = 122 + i * LINE, here = first + i === pc.current;
+      if (here) this.box(40, y - LINE / 2, WIDTH - 80, LINE, '#00a8a8');
+      this.text(done ? '√' : here ? '►' : '·', LEFT, y, here ? '#000' : done ? '#7dff9a' : GREY);
+      this.text(isolate(path), LEFT + 40, y, here ? '#000' : done ? '#9db8ff' : WHITE, RIGHT - LEFT - 40);
+    });
+    this.status(`File ${pc.current + 1} of ${pc.list.length}`, pc.total ? (100 * pc.done / pc.total).toFixed(1) + '%' : '');
+  }
+
+  drawShell(pc) {
+    this.box(0, 0, WIDTH, HEIGHT, '#050505');
+    const line = pc.prompt + pc.input, space = Math.floor((HEIGHT - 90) / LINE), rows = [];
+    for (const text of [...pc.shellLines.slice(-space), line]) rows.push(...this.wrap(text ? [{ text, kind: 'text' }] : [], RIGHT - LEFT));
+    let y = 62, x = LEFT;
+    for (const parts of rows.slice(-space)) { x = parts.length ? this.row(parts, y, false) : LEFT; y += LINE; }
+    this.cursorAt(x, y - LINE);
+  }
+}
