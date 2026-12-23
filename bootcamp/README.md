@@ -12,6 +12,8 @@ The page is opaque, so it covers the camera, but hide or mute the sources you do
 
 **Motion:** the waves react gently to your voice (mic), chat, likes, joins and gifts. No names are shown. Without a mic or the chat reader they just stay calm.
 
+**Loop and sound:** every 24 seconds the price, the discount, Tabby and Tamara, and the phone number each take a turn, with keyboard, mouse and fan sounds. To send the sound, switch on "Turn on sound" for this Link source. To silence it, set `VOLUME` to 0 in `stream.html`.
+
 **Phone number:** read from `phone.txt` in the repo root (keep it git-ignored). Use one local 10-digit number, like 05XXXXXXXX; longer ones do not fit. No file means no number line.
 
 | File | What it does |

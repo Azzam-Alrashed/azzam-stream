@@ -53,11 +53,11 @@
   #new { display: flex; align-items: baseline; gap: 26px; transform: translateX(-20px); }
   #amount { position: relative; font-size: 236px; line-height: 222px; letter-spacing: 5px; color: #ffd23f;
             -webkit-text-stroke: 25px #b0001e; paint-order: stroke fill; }
-  /* A second copy of the number that holds only a soft white light. It crosses the digits once every 12 seconds. */
+  /* A second copy of the number that holds only a soft white light. It crosses the digits once per loop. */
   #amount::after { content: attr(data-text); position: absolute; inset: 0 -30px 0 0; color: transparent; -webkit-text-stroke: 0;
                    background: linear-gradient(105deg, transparent 42%, rgba(255,255,255,.85) 50%, transparent 58%) 130% 0 / 300% 100% no-repeat;
-                   -webkit-background-clip: text; animation: shine 12s steps(90) infinite; }   /* the 3-second crossing gets 90 steps = 30 a second */
-  @keyframes shine { 0%, 60% { background-position: 130% 0; } 85%, 100% { background-position: -30% 0; } }
+                   -webkit-background-clip: text; animation: shine 24s linear infinite; }
+  @keyframes shine { 0%, 4% { background-position: 130% 0; } 12%, 100% { background-position: -30% 0; } }
   #unit { font-size: 76px; }
 
   #pay { display: flex; align-items: center; gap: 16px; font-size: 44px; line-height: 70px; }
@@ -70,6 +70,37 @@
   #call[hidden] { display: none; }
   #cta { font-size: 45px; }
   #number { direction: ltr; font: bold 73px/110px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+
+  /* ---------- The loop: one part at a time, 24 seconds ----------
+     0s price, 6s discount, 12s Tabby then Tamara, 18s phone number, with a rest after each.
+     All of them share one 24s clock (see syncLoop below), so only Tabby and Tamara overlap, for a second, as one hands over to the other. */
+  #old::after { transform-origin: left; animation: strike 24s ease-out infinite; }
+  @keyframes strike { 0% { transform: rotate(-7deg) scaleX(0); } 3%, 100% { transform: rotate(-7deg) scaleX(1); } }
+  #amount { transform-origin: 0 60%; animation: price 24s ease-in-out infinite; }      /* grows to the right, away from the word beside it */
+  @keyframes price { 0%, 3% { transform: scale(1); } 5.5% { transform: scale(1.06); } 11%, 100% { transform: scale(1); } }
+
+  #offer { position: relative; overflow: hidden; }
+  #offer::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); animation: sweep 24s ease-in-out infinite;
+                  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.4) 50%, transparent 65%); }
+  @keyframes sweep { 0%, 25% { transform: translateX(-100%); } 34%, 100% { transform: translateX(100%); } }
+  #percent, #half { animation: discount 24s ease-in-out infinite; }                    /* the 50% in the ring swells with the one above */
+  @keyframes discount { 0%, 25% { transform: scale(1); } 29% { transform: scale(1.1); } 36%, 100% { transform: scale(1); } }
+
+  #tabby  { animation: tabby 24s ease-in-out infinite; }
+  #tamara { animation: tamara 24s ease-in-out infinite; }
+  @keyframes tabby  { 0%, 50% { transform: scale(1); box-shadow: 0 0 0 rgba(59,255,193,0); }
+                      53% { transform: scale(1.08); box-shadow: 0 0 34px rgba(59,255,193,.7); }
+                      58%, 100% { transform: scale(1); box-shadow: 0 0 0 rgba(59,255,193,0); } }
+  @keyframes tamara { 0%, 54% { transform: scale(1); box-shadow: 0 0 0 rgba(245,163,215,0); }
+                      57% { transform: scale(1.08); box-shadow: 0 0 34px rgba(245,163,215,.7); }
+                      62%, 100% { transform: scale(1); box-shadow: 0 0 0 rgba(245,163,215,0); } }
+
+  #call   { animation: call 24s ease-in-out infinite; }
+  #number { animation: number 24s ease-in-out infinite; }
+  @keyframes call   { 0%, 75% { border-color: rgba(255,255,255,.38); box-shadow: 0 0 0 rgba(255,255,255,0); }
+                      79%, 83% { border-color: #fff; box-shadow: 0 0 34px rgba(255,255,255,.55); }
+                      90%, 100% { border-color: rgba(255,255,255,.38); box-shadow: 0 0 0 rgba(255,255,255,0); } }
+  @keyframes number { 0%, 75% { transform: scale(1); } 79%, 83% { transform: scale(1.05); } 90%, 100% { transform: scale(1); } }
 
   /* ---------- The ring (repeats the offer, adds the presenter's name; comments may cover it) ---------- */
   #ring { position: absolute; left: 540px; top: 1572px; }
@@ -115,12 +146,106 @@ async function loadPhone() {
       if (!text) continue;
       document.getElementById('number').textContent = text.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3');
       document.getElementById('call').hidden = false;
+      syncLoop();
       return;
     } catch (e) {}                                      // missing file: try the next one
   }
   setTimeout(loadPhone, 5000);                          // not there yet (server just restarting?): ask again
 }
 loadPhone();
+
+// The phone row starts hidden, and its animation only begins once it shows. Give every animation the same
+// start time, so the row takes its turn in the loop however late the number arrives.
+function syncLoop() { document.getAnimations().forEach(a => { a.startTime = 0; }); }
+
+// ---------- Sound effects ----------
+// They tell one story, a developer at work: delete the old price, type the new one, run it, tick the two
+// payment options, type the number. All made in the browser from noise: no files, no melody. LIVE Studio only sends them if
+// "Turn on sound" is on for this Link source. VOLUME 0 = silent.
+const VOLUME = 0.5;
+// One burst of noise that dies away at once: the building block of a key press.
+function tick(out, t, length, type, pitch, loud) {
+  const ctx = out.context, noise = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate), data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  noise.buffer = buffer; filter.type = type; filter.frequency.value = pitch;
+  gain.gain.setValueAtTime(loud, t); gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+  noise.connect(filter).connect(gain).connect(out); noise.start(t);
+}
+// A keyboard key: the click of the switch, the knock of the key hitting the board, then a quieter click as it comes up.
+// weight 1 = normal key, 2 = Enter (deeper and longer). No tones, so nothing sounds like a cartoon.
+function key(out, t, loud, weight = 1) {
+  const vary = 0.9 + Math.random() * 0.2;                // no two presses are quite the same
+  tick(out, t, 0.012, 'bandpass', 3200 * vary / weight ** 0.4, loud * 0.8);
+  tick(out, t + 0.004, 0.05 * weight, 'lowpass', 420 * vary / weight ** 0.5, loud * 1.6);
+  tick(out, t + 0.085 * weight ** 0.5, 0.009, 'bandpass', 4200 * vary, loud * 0.3);
+}
+// A mouse button: a sharp dry click down, a lighter one up.
+function click(out, t, loud) {
+  tick(out, t, 0.010, 'bandpass', 2600, loud);
+  tick(out, t + 0.002, 0.018, 'lowpass', 900, loud * 0.7);
+  tick(out, t + 0.09, 0.008, 'bandpass', 3400, loud * 0.6);
+}
+// Someone typing in the background: short words, small gaps, and now and then a deeper space bar.
+function typing(out, t, length) {
+  for (let at = 0, left = 4; at < length; left--) {
+    key(out, t + at, 0.09 + Math.random() * 0.07, left ? 1 : 1.4);
+    at += 0.09 + Math.random() * 0.08;
+    if (!left) { left = 3 + Math.floor(Math.random() * 5); at += 0.12 + Math.random() * 0.3; }
+  }
+}
+// The room: a computer fan, just loud enough to notice when it is missing. It runs all the time.
+function startFan(out) {
+  const ctx = out.context, noise = ctx.createBufferSource(), low = ctx.createBiquadFilter(), low2 = ctx.createBiquadFilter(), gain = ctx.createGain();
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * 5, ctx.sampleRate), data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  noise.buffer = buffer; noise.loop = true;
+  low.type = low2.type = 'lowpass'; low.frequency.value = low2.frequency.value = 320; gain.gain.value = FAN;
+  noise.connect(low).connect(low2).connect(gain).connect(out); noise.start();
+  out.fan = { gain, low };
+}
+const FAN = 0.07;
+// The code runs: the fan speeds up a little, then settles.
+function fanSpin(out, t) {
+  const { gain, low } = out.fan;
+  gain.gain.setValueAtTime(FAN, t); gain.gain.linearRampToValueAtTime(FAN * 2.6, t + 1); gain.gain.linearRampToValueAtTime(FAN, t + 3);
+  low.frequency.setValueAtTime(320, t); low.frequency.linearRampToValueAtTime(700, t + 1); low.frequency.linearRampToValueAtTime(320, t + 3);
+}
+// Second in the 24-second loop -> sound. Keep these in step with the keyframes above.
+const LOOP = 24;
+const CUES = [
+  ...[0.03, 0.11, 0.19, 0.27, 0.35, 0.43, 0.51, 0.59].map(s => [s, (o, t) => key(o, t, 0.24)]),   // Backspace held: 5250 goes
+  ...[0.80, 0.92, 1.03, 1.15].map(s => [s, (o, t) => key(o, t, 0.4)]),                            // 2 6 2 5
+  [1.38,  (o, t) => key(o, t, 0.75, 2)],                                                          // Enter
+  [3.4,   (o, t) => typing(o, t, 1.8)],
+  [6.0,   (o, t) => fanSpin(o, t)],                                                               // the light sweeps the ribbon
+  [9.4,   (o, t) => typing(o, t, 1.7)],
+  [12.35, (o, t) => click(o, t, 0.6)],                                                            // Tabby
+  [13.3,  (o, t) => click(o, t, 0.6)],                                                            // Tamara
+  [15.2,  (o, t) => typing(o, t, 1.9)],
+  // The number: ten key presses, one per digit, in a slightly uneven human rhythm.
+  ...[0, .11, .21, .38, .48, .60, .77, .87, .98, 1.10].map(d => [18.1 + d, (o, t) => {
+    if (!document.getElementById('call').hidden) key(o, t, 0.36 + Math.random() * 0.1);
+  }]),
+  [21.0,  (o, t) => typing(o, t, 1.6)],
+];
+const audio = new AudioContext(), speaker = audio.createGain();
+speaker.gain.value = VOLUME; speaker.connect(audio.destination);
+startFan(speaker);
+let plannedTo = 0;                                       // page time (seconds) up to which sounds are already planned
+function planSounds() {
+  const now = document.timeline.currentTime / 1000;      // the same clock the animations run on
+  if (audio.state !== 'running') { audio.resume(); return; }   // the browser has not allowed sound (yet)
+  const from = Math.max(now, plannedTo), to = now + 4;       // look ahead, so a timer up to 3s late misses nothing; after that, late sounds are skipped
+  for (let loop = Math.floor(from / LOOP); loop * LOOP < to; loop++)
+    for (const [second, play] of CUES) {
+      const at = loop * LOOP + second;
+      if (at >= from && at < to) play(speaker, audio.currentTime + at - now);
+    }
+  plannedTo = to;
+}
+syncLoop();
+setInterval(planSounds, 1000);
 
 // ---------- Neon word ring ----------
 // The old ring redrew every glowing word on every frame. Blur is slow, so here each ring is painted once
