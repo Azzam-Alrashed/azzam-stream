@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Waves</title>
+<style>
+  /* Copy for the bootcamp ad, loaded with ?full: one sheet over the whole frame. The original description:
+     Black-and-white flowing waves that fill only the "unsafe" bands of a vertical stream:
+     the top bar area and the bottom area that TikTok covers with its own buttons and comments.
+     URL: ?w=1080&h=1920&top=150&bot=1250   (bands are 0..top and bot..h). Clear in between. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  canvas { width: 100vw; height: 100vh; display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Performance: the stream runs at 30 fps, so draw at most 30 times a second.
+// FS = how many 60-fps frames passed (about 2), to keep animation speed the same.
+let FS = 1;
+const _raf = window.requestAnimationFrame.bind(window);
+const _lastT = new Map();
+window.requestAnimationFrame = cb => _raf(function step(t) {
+  const last = _lastT.get(cb) ?? t - 33;
+  if (t - last < 30) return _raf(step);
+  FS = Math.min(4, (t - last) / 16.67); _lastT.set(cb, t); cb(t);
+});
+
+const p = new URLSearchParams(location.search);
+const W = +p.get('w') || 1080, H = +p.get('h') || 1920;
+const TOP = +p.get('top') || 150, BOT = +p.get('bot') || 1250;
+// Optional, for when waves sit in front of other sources (stream.html):
+// notop = skip the top band; hx,hy,hr = cut a see-through hole (the camera circle).
+const NO_TOP = p.has('notop');
+const HOLE_X = +p.get('hx') || 0, HOLE_Y = +p.get('hy') || 0, HOLE_R = +p.get('hr') || 0;
+// sx,sy,sw,sh = the screen capture's box: waves fill the whole frame and leave this rectangle see-through.
+const SCR_X = +p.get('sx') || 0, SCR_Y = +p.get('sy') || 0, SCR_W = +p.get('sw') || 0, SCR_H = +p.get('sh') || 0;
+const SCR_R = +p.get('sr') || 0;           // sr = corner radius of that rectangle
+// calm: 1 = full energy (default), lower = calmer. Scales wave height, speed, brightness,
+// number of lines, and how strongly your voice, chat and gifts move them.
+const CALM = +p.get('calm') || 1;
+// full = one sheet of waves over the whole frame (the ad theme has no camera or screen capture to leave clear).
+const FULL = p.has('full');
+// data = folder that holds chat.json and events.json, e.g. &data=../ when this file sits in a subfolder.
+const DATA = p.get('data') || '';
+const canvas = document.getElementById('c');
+canvas.width = W; canvas.height = H;
+const ctx = canvas.getContext('2d');
+
+// Microphone: your voice makes the waves taller, faster and brighter.
+let analyser = null, bins = null, loud = 0, phase = 0;
+// "?." = no microphone available on this page: skip it, the waves just stay calm.
+navigator.mediaDevices?.getUserMedia({ audio: true }).then(stream => {
+  const audio = new AudioContext();
+  analyser = audio.createAnalyser();
+  analyser.fftSize = 256;
+  audio.createMediaStreamSource(stream).connect(analyser);
+  bins = new Uint8Array(analyser.frequencyBinCount);
+}).catch(() => {});
+function listen() {
+  let level = 0;
+  if (analyser) {
+    analyser.getByteFrequencyData(bins);
+    for (let i = 2; i < 40; i++) level += bins[i];
+    level /= 38 * 255;
+  }
+  loud += (level - loud) * (level > loud ? 0.35 : 0.05);   // jump up fast, settle slowly
+}
+
+// One band = a black area filled with many thin white wave lines that drift and breathe.
+// "fadeAt" is the edge that touches your content: the waves fade out toward it.
+function band(y0, y1, fadeAt, t) {
+  const h = y1 - y0;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, y0, W, h); ctx.clip();
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, y0, W, h);
+
+  const lines = Math.max(6, Math.round(h / 22 * (0.4 + 0.6 * CALM)));
+  for (let i = 0; i < lines; i++) {
+    const k = i / (lines - 1);                       // 0..1 down the band
+    const base = y0 + k * h;
+    const amp = (10 + 28 * Math.sin(k * Math.PI)) * (1 + loud * 3.5 * CALM + surge * 4 * CALM) * CALM;   // biggest mid-band; voice and gifts make it taller
+    ctx.beginPath();
+    for (let x = 0; x <= W + 12; x += 12) {
+      // three sine waves mixed together look organic instead of mechanical
+      const y = base
+        + Math.sin(x * 0.006 + t * 0.0009 + i * 0.35) * amp
+        + Math.sin(x * 0.013 - t * 0.0013 + i * 0.6) * amp * 0.45
+        + Math.sin(x * 0.0025 + t * 0.0004) * amp * 0.8
+        - ripple(x) * CALM * Math.sin(k * Math.PI);           // chat ripples lift the lines
+      x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    const shimmer = 0.35 + 0.35 * Math.sin(t * 0.002 + i * 0.8);
+    ctx.strokeStyle = `rgba(255,255,255,${Math.min(1, (0.12 + shimmer * 0.5 + loud * 1.2 * CALM + surge * CALM) * (0.3 + 0.7 * CALM))})`;
+    ctx.lineWidth = i % 4 === 0 ? 2 : 1;
+    ctx.stroke();
+  }
+
+  if (!fadeAt) return ctx.restore();                 // full-frame waves have no edge to fade
+  // Soft fade where the band meets the content, so there is no hard edge.
+  const fade = 90;
+  const g = fadeAt === 'top'
+    ? ctx.createLinearGradient(0, y0, 0, y0 + fade)
+    : ctx.createLinearGradient(0, y1, 0, y1 - fade);
+  g.addColorStop(0, 'rgba(0,0,0,1)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalCompositeOperation = 'destination-out';  // fade to see-through, not to black
+  ctx.fillStyle = g;
+  fadeAt === 'top' ? ctx.fillRect(0, y0, W, fade) : ctx.fillRect(0, y1 - fade, W, fade);
+  ctx.restore();
+}
+
+// ---------- The sea reacts to the room ----------
+// chat = a ripple, like = raindrops, join = a bubble, gift = a big surge with the sender's name.
+const ripples = [], drops = [], bubbles = [];
+let surge = 0, surgeName = '', now = 0;
+
+function ripple(x) {                     // height of all ripples at position x right now
+  let h = 0;
+  for (const r of ripples) {
+    const age = (now - r.born) / 1000;
+    const front = Math.abs(x - r.x) - age * 320;           // the ring spreads outward at 320px/s
+    h += r.power * 55 * Math.exp(-front * front / 5000) * Math.exp(-age / 1.6);
+  }
+  return h;
+}
+
+function onEvent(e) {
+  if (e.type === 'chat') ripples.push({ x: Math.random() * W, born: now, power: 1 });
+  if (e.type === 'like') for (let i = 0; i < Math.min(e.count, 6); i++)
+    drops.push({ x: Math.random() * W, y: BOT - 40 - Math.random() * 120, vy: 4 + Math.random() * 3,
+                 land: BOT + 120 + Math.random() * (H - BOT - 200) });
+  if (e.type === 'join') bubbles.push({ x: 60 + Math.random() * (W - 120), y: H + 20, r: 10 + Math.random() * 12,
+                                        top: BOT + 140 + Math.random() * 200, popped: 0 });
+  if (e.type === 'gift') { surge = 1; surgeName = e.name; }
+}
+
+function drawSea() {
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, BOT - 200, W, H - BOT + 200); ctx.clip();
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff';
+  for (let i = drops.length - 1; i >= 0; i--) {             // falling raindrops
+    const d = drops[i];
+    d.vy += 0.5 * FS; d.y += d.vy * FS;
+    ctx.globalAlpha = 0.9;
+    ctx.beginPath(); ctx.ellipse(d.x, d.y, 3, 7, 0, 0, Math.PI * 2); ctx.fill();
+    if (d.y >= d.land) { ripples.push({ x: d.x, born: now, power: 0.35 }); drops.splice(i, 1); }
+  }
+  for (let i = bubbles.length - 1; i >= 0; i--) {           // rising bubbles that pop
+    const b = bubbles[i];
+    if (!b.popped) {
+      b.y -= 3 * FS; b.x += Math.sin(b.y / 30) * 1.2 * FS;
+      ctx.globalAlpha = 0.85; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(b.x - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.2, 0, Math.PI * 2); ctx.fill();
+      if (b.y <= b.top) b.popped = now;
+    } else {
+      const a = (now - b.popped) / 400;
+      ctx.globalAlpha = Math.max(0, 1 - a); ctx.lineWidth = 1.5;
+      for (let k = 0; k < 8; k++) {                        // little burst lines
+        const ang = k * Math.PI / 4, r1 = b.r + a * 30, r2 = b.r + a * 45;
+        ctx.beginPath(); ctx.moveTo(b.x + Math.cos(ang) * r1, b.y + Math.sin(ang) * r1);
+        ctx.lineTo(b.x + Math.cos(ang) * r2, b.y + Math.sin(ang) * r2); ctx.stroke();
+      }
+      if (a >= 1) bubbles.splice(i, 1);
+    }
+  }
+  if (surge > 0.05 && surgeName && !FULL) {                // the gift sender rides the big wave (not in the ad: no names there)
+    ctx.globalAlpha = Math.min(1, surge * 1.5);
+    ctx.font = 'bold 54px "Geeza Pro", "Al Nile", sans-serif';
+    ctx.textAlign = 'center';
+    const x = W * (1 - surge) * 0.8 + W * 0.1;
+    ctx.fillText('🎁 ' + surgeName, x, BOT + 230 + Math.sin(now / 200) * 20);
+  }
+  ctx.restore();
+  surge *= Math.pow(0.992, FS);                                          // a gift surge lasts a few seconds
+  while (ripples.length && now - ripples[0].born > 6000) ripples.shift();
+}
+
+// Read new chat messages and room events every second (files written by the chat reader).
+const seen = { chat: null, events: null };
+async function pollFile(file, key, toEvent) {
+  try {
+    const list = await (await fetch(DATA + file + '?' + Date.now())).json();
+    const last = list.length ? list[list.length - 1].id : 0;
+    if (seen[key] === null || last < seen[key]) { seen[key] = last; return; }   // skip history / reader restart
+    list.filter(m => m.id > seen[key]).forEach(m => { seen[key] = m.id; onEvent(toEvent(m)); });
+  } catch (e) {}
+}
+setInterval(() => {
+  pollFile('chat.json', 'chat', m => ({ type: 'chat', name: m.name }));
+  pollFile('events.json', 'events', m => m);
+}, 1000);
+if (p.has('demo')) setInterval(() => onEvent({ type: ['chat', 'chat', 'like', 'join', 'gift'][Math.floor(Math.random() * 5)],
+  name: 'dta7', count: 3 }), 900);
+
+function frame(t) {
+  now = t;
+  listen();
+  phase += 16 * (1 + loud * 5 * CALM) * CALM * FS;        // the waves' own clock runs faster while you talk
+  ctx.clearRect(0, 0, W, H);
+  if (SCR_W || FULL) band(0, H, null, phase);       // one sheet of waves over the whole frame
+  else {
+    if (!NO_TOP) band(0, TOP, 'bottom', phase);
+    band(BOT, H, 'top', phase);
+  }
+  drawSea();
+  if (SCR_W) {                               // the screen capture shows through here, with a white frame
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(SCR_X, SCR_Y, SCR_W, SCR_H, SCR_R);
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    // White gradient that turns slowly (one lap every 16 seconds): two bright sides melt into two dim ones.
+    const spin = ctx.createConicGradient(t / 16000 * Math.PI * 2, SCR_X + SCR_W / 2, SCR_Y + SCR_H / 2);
+    [[0, 1], [0.25, 0.35], [0.5, 1], [0.75, 0.35], [1, 1]].forEach(([at, a]) =>
+      spin.addColorStop(at, `rgba(255,255,255,${a})`));
+    ctx.strokeStyle = spin; ctx.lineWidth = 6;
+    ctx.shadowColor = 'rgba(255,255,255,.45)'; ctx.shadowBlur = 12;   // steady soft glow
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (HOLE_R) {                              // see-through circle, so the camera shows when waves sit in front of it
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath(); ctx.arc(HOLE_X, HOLE_Y, HOLE_R, 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
