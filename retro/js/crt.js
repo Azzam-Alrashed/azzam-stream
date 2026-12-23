@@ -6,6 +6,7 @@ precision mediump float;
 varying vec2 uv; uniform sampler2D picture; uniform vec2 size; uniform float time;
 uniform vec4 glitch;                                             // ripple, tear, slip: how strong (0 to 1). Last: where
 uniform vec4 hole;                                               // the webcam: x, y, width, height. Width 0 = none
+uniform sampler2D camera; uniform float filming;                   // the camera's picture, and 1 if there is one
 float rand(float n) { return fract(sin(n * 91.7) * 4375.5); }
 float dust(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec3 at(vec2 p) { return texture2D(picture, p).rgb; }
@@ -38,8 +39,24 @@ void main() {
     float veil = .14 + .15 * dust(cell - tick * 2.3) + .13 * patchy;
     if (when > 0. && when < .04 && abs(q.y - rand(slot + .5)) < .09) veil = .3 + .4 * grain;
     float stamp = smoothstep(.25, .6, sharp.r);                                          // the date
-    colour = mix(vec3(.66, .84, .60) * grain * veil, sharp, stamp) + glow * .03 + vec3(.012, .02, .07);
+    vec3 fault = vec3(.66, .84, .60) * grain * veil;
     solid = max(veil, stamp);
+    if (filming > .5) {
+      // The picture swims: a slow, faint wave that never bends a face out of shape.
+      float line = floor(q.y * 85.);
+      vec2 r = q;
+      r.x += .0045 * sin(q.y * 7. + time * 1.8) + .0015 * sin(q.y * 23. - time * 3.) + .003 * (rand(line + tick) - .5);
+      if (when > 0. && when < .05) r.x += .05 * (rand(floor(q.y * 14.) + tick) - .5);         // it loses its grip
+      vec3 near = texture2D(camera, r).rgb;
+      vec3 far = (texture2D(camera, r + vec2(.022, 0.)).rgb + texture2D(camera, r - vec2(.03, 0.)).rgb) * .5;
+      const vec3 grey = vec3(.3, .59, .11);
+      vec3 film = dot(near, grey) + (far - dot(far, grey)) * .75;      // sharp in brightness, smeared in colour
+      film = (film - .5) * 1.25 + .53;                                 // burnt whites, blocked shadows
+      film = floor(film * 14. + .5 * dust(cell)) / 14.;                // few shades
+      fault += clamp(film, 0., 1.) * vec3(.93, 1.04, .90) * (1. - veil * .8);
+      solid = 1.;
+    }
+    colour = mix(fault, sharp, stamp) + glow * .03 + vec3(.012, .02, .07);
     vec2 rim = smoothstep(vec2(0.), vec2(.05, .07), q) * smoothstep(vec2(0.), vec2(.05, .07), 1. - q);
     float bar = 1. - .16 * smoothstep(.13, 0., abs(fract(-time / 7.) * 1.4 - .2 - q.y)), shade = bar * mix(.5, 1., rim.x * rim.y);
     colour *= shade; solid = 1. - (1. - solid) * shade;
@@ -56,9 +73,9 @@ void main() {
 
 export class CRT {
   // holder: the element on the page. picture: the flat canvas. every: seconds between glitches, about (0 = none)
-  // hole: the see-through part, in pixels of the picture, or null
-  constructor(holder, picture, every, hole) {
-    Object.assign(this, { picture, every, hole, next: 0 });
+  // hole: where the webcam's picture goes, in pixels of the picture, or null. camera: see webcam.js
+  constructor(holder, picture, every, hole, camera) {
+    Object.assign(this, { picture, every, hole, camera, next: 0 });
     this.canvas = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height });
     this.canvas.addEventListener('webglcontextlost', e => e.preventDefault());
     this.canvas.addEventListener('webglcontextrestored', () => this.start());
@@ -80,9 +97,15 @@ export class CRT {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);       // one big triangle
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    for (const [name, value] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]])
-      gl.texParameteri(gl.TEXTURE_2D, name, value);
+    this.textures = [gl.createTexture(), gl.createTexture()];          // 0: the picture, 1: the camera
+    for (const texture of this.textures) {
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      for (const [name, value] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]])
+        gl.texParameteri(gl.TEXTURE_2D, name, value);
+    }
+    gl.uniform1i(gl.getUniformLocation(program, 'camera'), 1);
+    this.filming = gl.getUniformLocation(program, 'filming');
+    this.filmed = false;
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.uniform2f(gl.getUniformLocation(program, 'size'), picture.width, picture.height);
     if (this.hole) {
@@ -111,7 +134,13 @@ export class CRT {
   draw(now) {
     const { gl } = this;
     if (!gl || gl.isContextLost()) return;
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, this.picture);
+    const show = (unit, image) => {
+      gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, this.textures[unit]);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
+    };
+    show(0, this.picture);
+    if (this.camera?.shoot(now)) { show(1, this.camera.canvas); this.filmed = true; }
+    gl.uniform1f(this.filming, this.filmed && this.camera.on ? 1 : 0);
     gl.uniform1f(this.time, (now / 1000) % 1000);
     gl.uniform4fv(this.glitch, this.trouble(now));
     gl.drawArrays(gl.TRIANGLES, 0, 3);

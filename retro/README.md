@@ -19,7 +19,9 @@ The code is read from its own folder and never copied here. In a git repo only c
 
 ## Your camera
 
-The WEBCAM window is a see-through hole in the page. In LIVE Studio, put a camera source **below** the Link source in the list and place it over the window: x 684–936, y 316–740 on the 1080 × 1920 frame. Whatever lies behind the hole is visible to viewers, so keep other sources away from it. No camera? Add `&camera=0`.
+The page reads your Mac's camera itself, so the picture can wave and stutter like a cheap 90s webcam. If you have several cameras, choose one with `&lens=` and a part of its name.
+
+If the page is not allowed to use the camera, the window becomes a see-through hole instead. For that case, in LIVE Studio put a camera source **below** the Link source in the list and place it over the window: x 684–936, y 316–740 on the 1080 × 1920 frame. Whatever lies behind the hole is then visible to viewers, so keep other sources away from it. No camera? Add `&camera=0`.
 
 ## Settings
 
@@ -32,6 +34,7 @@ In the link, for example `stream.html?follow&speed=1.5&volume=0`. The full list 
 | `volume` | 0 = silent. LIVE Studio also needs "Turn on sound" |
 | `glitch` | seconds between screen glitches, about. 0 = none |
 | `camera` | 0 = no webcam window |
+| `lens` | which camera, by part of its name |
 | `label` | text in the status bar. It tells viewers the typing is simulated |
 | `start` | begin at this file |
 | `fresh` | start over instead of continuing where it stopped |

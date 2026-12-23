@@ -1,6 +1,7 @@
-// A webcam window that belongs to the PC's screen. screen.js draws the window, and crt.js leaves its middle
-// see-through, so the camera source behind this page in LIVE Studio shows through the glass. Because the hole is made
-// inside the glass, it bends, glows and glitches together with the code around it.
+// A webcam window that belongs to the PC's screen. screen.js draws the window and crt.js puts the camera's picture in
+// it, so it bends, glows and glitches together with the code around it.
+// The page reads the camera itself (class Camera). If it may not, crt.js leaves the middle of the window see-through
+// and the camera source behind this page in LIVE Studio shows through instead: steady, but still you.
 // Places are on the PC's picture (882 x 756), except CAMERA.
 export const WINDOW = { x: 578, y: 103, w: 260, h: 250 };
 export const HOLE = { x: 589, y: 145, w: 238, h: 170 };
@@ -28,7 +29,42 @@ export function drawWindow(ctx, now) {
   label('WEBCAM', x + (w - ctx.measureText('WEBCAM').width) / 2, y + 21, '#000');
   ctx.font = 'bold 20px Menlo, monospace';
   label(now % 1600 < 900 ? '● LIVE' : '  LIVE', x + 20, y + h - 18, '#a80000');
-  ctx.fillStyle = '#ffd23c';                                           // burnt into the picture by the camera
-  ctx.fillText(`${two(d.getDate())}-${two(d.getMonth() + 1)}-95 ${two(d.getHours())}:${two(d.getMinutes())}`, HOLE.x + 10, HOLE.y + HOLE.h - 16);
+  ctx.font = 'bold 15px Menlo, monospace'; ctx.fillStyle = '#ffd23c';                                           // burnt into the picture by the camera
+  ctx.fillText(`${two(d.getDate())}-${two(d.getMonth() + 1)}-95 ${two(d.getHours())}:${two(d.getMinutes())}`, HOLE.x + 12, HOLE.y + HOLE.h - 14);
   ctx.font = font;
+}
+
+// Reads the camera as a cheap one from 1995 would: a tiny picture, few times a second, and now and then it hangs.
+export class Camera {
+  canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 114 });
+  ctx = this.canvas.getContext('2d', { alpha: false });
+  next = 0;
+
+  // name: part of the camera's name, or '' for the first one
+  async open(name) {
+    try {
+      const ask = extra => navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, ...extra } });
+      let stream = await ask({});
+      const wanted = name && (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'videoinput' && d.label.includes(name));
+      if (wanted && !stream.getVideoTracks()[0].label.includes(name)) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = await ask({ deviceId: { exact: wanted.deviceId } });
+      }
+      this.track = stream.getVideoTracks()[0];
+      this.video = Object.assign(document.createElement('video'), { srcObject: stream, muted: true });
+      await this.video.play();
+    } catch (error) { this.video = null; console.warn('webcam: using the source behind the page.', error.message); }
+  }
+
+  get on() { return !!this.video?.videoWidth && this.track.readyState === 'live'; }
+
+  // Takes the next picture when it is time. Returns true if there is a new one.
+  shoot(now) {
+    if (!this.on || now < this.next) return false;
+    this.next = now + (Math.random() < 0.035 ? 350 + Math.random() * 500 : 95);
+    const { video, ctx, canvas: { width: W, height: H } } = this, h = video.videoHeight / 1.3, w = h * W / H;
+    ctx.setTransform(-1, 0, 0, 1, W, 0);                               // mirrored, as people know themselves
+    ctx.drawImage(video, (video.videoWidth - w) / 2, video.videoHeight - h, w, h, 0, 0, W, H);
+    return true;
+  }
 }

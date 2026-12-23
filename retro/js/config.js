@@ -6,7 +6,8 @@ const defaults = {
   typos: 1.2,            // mistakes per 100 letters; each one is noticed and corrected
   volume: 0.35,          // 0 = silent. LIVE Studio also needs "Turn on sound" on the Link source
   glitch: 13,            // seconds between screen glitches, about; the moment and the kind are random. 0 = none
-  camera: true,          // the webcam window. Put a camera source behind the page in LIVE Studio; 0 = no window
+  camera: true,          // the webcam window; 0 = no window
+  lens: '',              // which camera, by a part of its name. Empty = the computer's first one
   label: 'محاكاة',        // shown in the status bar, so viewers know the typing is simulated
   start: '',             // begin at this file, e.g. start=compiler/src/lexer.c (for testing)
   fresh: false,          // true = forget where the script stopped and start from the first file
