@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MacBook Pro</title>
+<style>
+  /* 1080x1920. The display is at x 84-994, y 339-896 and the keyboard ends at y 1190: the part TikTok leaves clear. */
+  html, body { margin: 0; width: 1080px; height: 1920px; background: transparent; overflow: hidden; }
+  body { position: relative; }
+  #room { position: absolute; inset: 0; isolation: isolate; }
+  #mac { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
+  #waves { position: absolute; left: 0; top: 0; mix-blend-mode: screen; mask: linear-gradient(#000 70%, transparent 95%); }
+  #display { position: absolute; left: 84px; top: 339px; width: 910px; height: 557px; border-radius: 13px 13px 2px 2px; }
+  #keys { position: absolute; left: 0; top: 950px; }
+</style>
+</head>
+<body>
+<div id="room">
+<img id="mac" src="assets/mac.jpg" alt="">
+<canvas id="waves" width="1080" height="250"></canvas>
+<canvas id="keys" width="1080" height="250"></canvas>
+<canvas id="display" width="910" height="557"></canvas>
+</div>
+<script type="module" src="mac/main.js"></script>
+<script type="module" src="js/dev.js"></script>
+</body>
+</html>
