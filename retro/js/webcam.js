@@ -5,11 +5,13 @@
 // Places are on the PC's picture (882 x 756), except CAMERA.
 export const WINDOW = { x: 578, y: 103, w: 260, h: 250 };
 export const HOLE = { x: 589, y: 145, w: 238, h: 170 };
+// The smaller webcam window under the advert, above the Notepad.
+export const UNDER = { x: 578, y: 361, w: 260, h: 186 }, UNDER_HOLE = { x: 584, y: 395, w: 248, h: 146 };
 export const CAMERA = { x: 684, y: 316, w: 252, h: 424 };             // on the page: where the camera source lies. Bigger
                                                                       // than the hole, which moves during a glitch
+export const UNDER_CAMERA = { x: 678, y: 660, w: 262, h: 215 };
 // The photo of the PC lies behind the glass, so it needs an opening too.
-export function openPhoto(photo) {
-  const { x, y, w, h } = CAMERA;
+export function openPhoto(photo, { x, y, w, h } = CAMERA) {
   photo.style.clipPath = `path(evenodd, "M0 0H1080V1920H0Z M${x} ${y}h${w}v${h}h${-w}Z")`;
 }
 
@@ -34,11 +36,30 @@ export function drawWindow(ctx, now) {
   ctx.font = font;
 }
 
+// The same webcam in a small window like the advert's, for the place under it.
+export function drawSmall(ctx, now) {
+  const { x, y, w, h } = UNDER, hole = UNDER_HOLE, two = n => String(n).padStart(2, '0'), d = new Date();
+  const box = (a, b, c, e, ink) => { ctx.fillStyle = ink; ctx.fillRect(a, b, c, e); };
+  ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr';
+  box(x + 12, y + 12, w, h, 'rgba(0,0,0,.55)');
+  box(x, y, w, h, '#fff'); box(x + 3, y + 3, w - 3, h - 3, '#555'); box(x + 3, y + 3, w - 6, h - 6, '#c3c3c3');
+  box(x + 6, y + 6, w - 12, 26, '#000082');
+  ctx.font = 'bold 19px Menlo, monospace'; ctx.fillStyle = '#fff'; ctx.fillText('WEBCAM', x + 14, y + 20);
+  ctx.fillStyle = '#ff5a5a'; ctx.fillText(now % 1600 < 900 ? '● LIVE' : '  LIVE', x + w - 86, y + 20);
+  box(hole.x, hole.y, hole.w, hole.h, '#000');
+  ctx.font = 'bold 15px Menlo, monospace'; ctx.fillStyle = '#ffd23c';
+  ctx.fillText(`${two(d.getDate())}-${two(d.getMonth() + 1)}-95 ${two(d.getHours())}:${two(d.getMinutes())}`, hole.x + 10, hole.y + hole.h - 13);
+  ctx.restore();
+}
+
 // Reads the camera as a cheap one from 1995 would: a tiny picture, few times a second, and now and then it hangs.
 export class Camera {
   canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 114 });
   ctx = this.canvas.getContext('2d', { alpha: false });
   next = 0;
+
+  // hole: the picture is as wide and as high as this place
+  constructor(hole = HOLE) { this.canvas.height = Math.round(160 * hole.h / hole.w); }
 
   // name: part of the camera's name, or '' for the first one
   async open(name) {

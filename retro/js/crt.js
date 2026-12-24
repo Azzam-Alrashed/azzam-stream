@@ -1,5 +1,6 @@
 // The glass of an old monitor: takes the flat picture from screen.js and bends it, adds glow, scan lines and a faint
 // flicker. Runs on the graphics chip. If that is not available, the flat picture is shown instead.
+import { WIDTH, HEIGHT } from './screen.js';
 const VERTEX = `attribute vec2 p; varying vec2 uv; void main() { uv = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`;
 const FRAGMENT = `
 precision mediump float;
@@ -23,7 +24,7 @@ void main() {
   p.x += glitch.y * strip * (.05 + .05 * rand(floor(p.y * 90.) + floor(time * 24.)));
   p.y = fract(p.y + glitch.z * .16);
   vec2 d = 1. / size;
-  float split = d.x * (.5 + 4. * max(glitch.x, glitch.y * strip));
+  float split = d.x * (.3 + 4. * max(glitch.x, glitch.y * strip));
   vec3 sharp = vec3(at(p + vec2(split, 0.)).r, at(p).g, at(p - vec2(split, 0.)).b);   // colours never line up perfectly
   vec3 glow = at(p + d * vec2(3., 1.)) + at(p + d * vec2(-3., -1.)) + at(p + d * vec2(1., -4.)) + at(p + d * vec2(-1., 4.))
             + at(p + d * vec2(7., 0.)) + at(p + d * vec2(-7., 0.)) + at(p + d * vec2(0., 8.)) + at(p + d * vec2(0., -8.));
@@ -76,7 +77,7 @@ export class CRT {
   // hole: where the webcam's picture goes, in pixels of the picture, or null. camera: see webcam.js
   constructor(holder, picture, every, hole, camera) {
     Object.assign(this, { picture, every, hole, camera, next: 0 });
-    this.canvas = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height });
+    this.canvas = Object.assign(document.createElement('canvas'), { width: WIDTH, height: HEIGHT });
     this.canvas.addEventListener('webglcontextlost', e => e.preventDefault());
     this.canvas.addEventListener('webglcontextrestored', () => this.start());
     this.gl = this.canvas.getContext('webgl', { antialias: false });
@@ -107,9 +108,9 @@ export class CRT {
     this.filming = gl.getUniformLocation(program, 'filming');
     this.filmed = false;
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.uniform2f(gl.getUniformLocation(program, 'size'), picture.width, picture.height);
+    gl.uniform2f(gl.getUniformLocation(program, 'size'), WIDTH, HEIGHT);
     if (this.hole) {
-      const { x, y, w, h } = this.hole, W = picture.width, H = picture.height;
+      const { x, y, w, h } = this.hole, W = WIDTH, H = HEIGHT;
       gl.uniform4f(gl.getUniformLocation(program, 'hole'), x / W, 1 - (y + h) / H, w / W, h / H);
     }
     this.time = gl.getUniformLocation(program, 'time');
@@ -131,7 +132,8 @@ export class CRT {
     return [0, 1, 2].map(kind => (kind === this.kind ? strong : 0)).concat(this.place + 0.12 * Math.max(0, t) || 0);
   }
 
-  draw(now) {
+  // trouble: glitches that someone else decides (stage.js), or nothing
+  draw(now, trouble) {
     const { gl } = this;
     if (!gl || gl.isContextLost()) return;
     const show = (unit, image) => {
@@ -142,7 +144,7 @@ export class CRT {
     if (this.camera?.shoot(now)) { show(1, this.camera.canvas); this.filmed = true; }
     gl.uniform1f(this.filming, this.filmed && this.camera.on ? 1 : 0);
     gl.uniform1f(this.time, (now / 1000) % 1000);
-    gl.uniform4fv(this.glitch, this.trouble(now));
+    gl.uniform4fv(this.glitch, trouble ?? this.trouble(now));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }

@@ -1,9 +1,18 @@
 // Draws what the PC shows (pc.js) onto a flat canvas in the style of a DOS code editor.
 import { highlight, languageOf } from './highlight.js';
-import { drawWindow } from './webcam.js';
+import { drawWindow, drawSmall } from './webcam.js';
+import { drawAd } from './ad.js';
 import { drawBrowser } from './browser.js';
+import { drawFilm } from './film.js';
+import { drawGraphics } from './graphics.js';
+import { drawZombies } from './zombies.js';
+import { drawDoom } from './doom.js';
+import { drawCards } from './cards.js';
+import { drawMatch } from './match.js';
+import { drawTerminal } from './terminal.js';
+import { drawNote, noteHeight } from './notepad.js';
 
-export const WIDTH = 882, HEIGHT = 756;
+export const WIDTH = 882, HEIGHT = 756, FINE = 1.5;                       // FINE: drawn this much finer, so letters stay sharp on the bent glass
 const FONT = 'bold 29px Menlo, "Geeza Pro", monospace', LINE = 35, LEFT = 52, RIGHT = WIDTH - 52;
 const BLUE = '#0000a8', GREY = '#b8b8b8', WHITE = '#ffffff', YELLOW = '#ffff55', CYAN = '#55ffff';
 const COLOURS = { text: '#f0f0f0', keyword: YELLOW, string: '#7dff9a', comment: '#8fb4e8', number: CYAN, directive: '#ff9ad5' };
@@ -12,10 +21,10 @@ const isolate = text => (ARABIC.test(text) ? '\u2068' + text + '\u2069' : text);
 
 export class Screen {
   constructor() {
-    this.canvas = Object.assign(document.createElement('canvas'), { width: WIDTH, height: HEIGHT });
-    this.ctx = this.canvas.getContext('2d', { alpha: false });
+    this.canvas = Object.assign(document.createElement('canvas'), { width: WIDTH * FINE, height: HEIGHT * FINE });
+    this.ctx = this.canvas.getContext('2d', { alpha: false }); this.ctx.scale(FINE, FINE);
     this.layouts = [];              // finished lines of the open file, already coloured and wrapped
-    this.clear = null;              // the corner covered by the webcam window, see keepClear
+    this.clear = null;              // the corner covered by the webcam or the advert, see keepClear
     this.typedAt = 0;               // time of the last key, set by main.js
   }
 
@@ -25,8 +34,12 @@ export class Screen {
     this.cursor = now % 1060 < 530 || now - this.typedAt < 400;          // steady while typing, blinking at rest
     if (pc.mode === 'shell') this.drawShell(pc); else if (pc.mode === 'files') this.drawFiles(pc, now);
     else if (pc.mode === 'browser') drawBrowser(ctx, pc.page, now, isolate(this.label ?? ''));
+    else if (pc.mode === 'film') ({ match: drawMatch, cards: drawCards, doom: drawDoom, zombies: drawZombies, graphics: drawGraphics }[pc.film.look] ?? drawFilm)(ctx, pc.film, now);
+    else if (pc.mode === 'terminal') drawTerminal(ctx, pc.terminal, this.cursor);
     else this.drawEditor(pc, now);
-    if (this.clear) drawWindow(ctx, now);
+    if (this.clear) (this.ad ? drawAd : drawWindow)(ctx, now);
+    if (this.small) drawSmall(ctx, now);
+    if (pc.note && (pc.mode === 'editor' || pc.mode === 'shell')) drawNote(ctx, pc.note, now);
   }
 
   // Something covers the top right corner, from x to the right edge and down to y: text stays out of it.
@@ -99,7 +112,7 @@ export class Screen {
     return x + 1;
   }
 
-  cursorAt(x, y) { if (this.cursor) this.box(Math.min(x, RIGHT + 2), y - 15, 17, 30, WHITE); }
+  cursorAt(x, y) { this.at = [Math.min(x, RIGHT + 2), y]; if (this.cursor) this.box(Math.min(x, RIGHT + 2), y - 15, 17, 30, WHITE); }
 
   // ---------- The three screens ----------
   drawEditor(pc, now) {
@@ -116,7 +129,7 @@ export class Screen {
     this.layouts.length = Math.min(this.layouts.length, last);
     while (this.layouts.length < last) this.layouts.push(build(this.layouts.length));
 
-    const space = Math.floor((HEIGHT - 190) / LINE);
+    const space = Math.floor((HEIGHT - 190 - noteHeight(ctx, pc.note)) / LINE);
     const typing = build(last);
     const rowsOf = (i, width) => { const line = i === last ? typing : this.layouts[i]; return line.rows[width] ??= this.wrap(line.parts, width); };
     let x = LEFT, end = 122;
@@ -164,7 +177,7 @@ export class Screen {
 
   drawShell(pc) {
     this.box(0, 0, WIDTH, HEIGHT, '#050505');
-    const space = Math.floor((HEIGHT - 90) / LINE), lines = [...pc.shellLines.slice(-space), pc.prompt + pc.input];
+    const space = Math.floor((HEIGHT - 90 - noteHeight(this.ctx, pc.note)) / LINE), lines = [...pc.shellLines.slice(-space), pc.prompt + pc.input];
     const rowsOf = (i, width) => this.wrap(lines[i] ? [{ text: lines[i], kind: 'text' }] : [], width);
     let x = LEFT, end = 62;
     for (const { parts, y } of this.arrange(lines.length, rowsOf, 62, space)) { x = parts.length ? this.row(parts, y, false) : LEFT; end = y; }
