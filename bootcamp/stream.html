@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<title>Bootcamp Ad</title>
+<style>
+  /* Ad-only theme: one big price poster on the old theme's waves. 1080x1920, no camera, no screen capture.
+     TikTok covers y 0-230 (its header) and everything below about y 1250 (comments), and tall phones crop
+     108px off each side. So the whole offer lives in one panel at x 108-972, y 236-1240.
+     Below it, the neon word ring that used to circle the camera now circles "50%". It repeats the offer and
+     also carries the presenter's name, which comments may cover.
+     Layers, bottom to top: waves, ring, poster. */
+  @property --turn { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+  html, body { margin: 0; width: 1080px; height: 1920px; background: #000; overflow: hidden; }
+  body { position: relative; font-family: "Geeza Pro", sans-serif; font-weight: bold; color: #fff; }
+  #waves { position: absolute; inset: 0; width: 1080px; height: 1920px; border: 0; }
+
+  /* The white frame from the old theme: two bright sides melt into two dim ones, one lap every 16 seconds.
+     steps(240) = 15 small moves a second. That looks smooth at this speed and saves CPU.
+     The glow is a separate, still shadow, so the browser never has to blur it again. */
+  .frame { position: absolute; inset: -3px; border-radius: inherit;
+           box-shadow: 0 0 22px rgba(255,255,255,.34), inset 0 0 22px rgba(255,255,255,.16); }
+  .frame::before { content: ""; position: absolute; inset: 0; padding: 7px; border-radius: inherit;
+                   background: conic-gradient(from var(--turn), #fff, rgba(255,255,255,.3), #fff, rgba(255,255,255,.3), #fff);
+                   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+                   animation: turn 16s steps(240) infinite; }
+  @keyframes turn { to { --turn: 360deg; } }
+
+  /* ---------- The poster ---------- */
+  #poster { position: absolute; left: 111px; top: 239px; width: 858px; height: 998px; border-radius: 44px;
+            box-sizing: border-box; padding: 26px 0 34px; direction: rtl; white-space: nowrap;
+            display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+            background: rgba(0,0,0,.84); }             /* the wave lines stay faintly visible behind it */
+  /* White gradient lettering. The padding gives Arabic dots and tails room, or the gradient would cut them off. */
+  #title { font-size: 104px; line-height: 122px; padding: 0 20px;
+           background: linear-gradient(#fff 35%, #9a9a9a); -webkit-background-clip: text; color: transparent; }
+  /* The red ribbon runs from frame to frame (4px of the frame lies inside the panel on each side), so the offer reads as a headline and not as a button. */
+  #offer { width: 850px; box-sizing: border-box; display: flex; justify-content: center; align-items: center; gap: 30px;
+           background: #b0001e; font-size: 80px; line-height: 164px; }
+  /* The discount is the hook, so it is the biggest thing in the ribbon. White here: inside the poster, yellow is kept for the price. */
+  #percent { font-size: 160px; line-height: 164px; letter-spacing: 3px; padding-right: 12px; }
+
+  .impact { direction: ltr; font-family: Impact, sans-serif; font-style: italic; font-weight: bold; }
+  /* Old price and the "one time only" note share a row. (&zwj; in the text keeps the lam and meem apart, or Geeza Pro
+     stacks them into a shape that is hard to read.) */
+  #was  { display: flex; align-items: center; gap: 64px; }
+  #once { padding: 0 26px; border-radius: 20px; background: #2a2a2a; border: 3px solid rgba(255,255,255,.38); font-size: 46px; line-height: 74px; }
+  #old { position: relative; font-size: 112px; line-height: 104px; letter-spacing: 4px; color: #b4b4b4; }
+  /* Our own strike line, because text-decoration cannot be tilted or rounded. */
+  #old::after { content: ""; position: absolute; left: -22px; right: -22px; top: 48px; height: 12px; border-radius: 7px;
+                background: #ff3b4e; transform: rotate(-7deg); }
+  /* Slanted digits lean out of their box on the right, so the row moves left to look centred. */
+  #new { display: flex; align-items: baseline; gap: 26px; transform: translateX(-20px); }
+  #amount { position: relative; font-size: 236px; line-height: 222px; letter-spacing: 5px; color: #ffd23f;
+            -webkit-text-stroke: 25px #b0001e; paint-order: stroke fill; }
+  /* A second copy of the number that holds only a soft white light. It crosses the digits once per loop. */
+  #amount::after { content: attr(data-text); position: absolute; inset: 0 -30px 0 0; color: transparent; -webkit-text-stroke: 0;
+                   background: linear-gradient(105deg, transparent 42%, rgba(255,255,255,.85) 50%, transparent 58%) 130% 0 / 300% 100% no-repeat;
+                   -webkit-background-clip: text; animation: shine 24s linear infinite; }
+  @keyframes shine { 0%, 4% { background-position: 130% 0; } 12%, 100% { background-position: -30% 0; } }
+  #unit { font-size: 76px; }
+
+  #pay { display: flex; align-items: center; gap: 16px; font-size: 44px; line-height: 70px; }
+  #pay img { box-sizing: border-box; height: 68px; padding: 12px 24px; border-radius: 34px; }
+  #tabby  { background: #3bffc1; }
+  #tamara { background: linear-gradient(90deg, #ffc48c, #f5a3d7, #b9a5ff); }
+
+  #call { display: flex; align-items: center; justify-content: center; gap: 30px; width: 798px; height: 116px; box-sizing: border-box;
+          border-radius: 32px; background: #2a2a2a; border: 3px solid rgba(255,255,255,.38); }
+  #call[hidden] { display: none; }
+  #cta { font-size: 45px; }
+  #number { direction: ltr; font: bold 73px/110px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+
+  /* ---------- The loop: one part at a time, 24 seconds ----------
+     0s price, 6s discount, 12s Tabby then Tamara, 18s phone number, with a rest after each.
+     All of them share one 24s clock (see syncLoop below), so only Tabby and Tamara overlap, for a second, as one hands over to the other. */
+  #old::after { transform-origin: left; animation: strike 24s ease-out infinite; }
+  @keyframes strike { 0% { transform: rotate(-7deg) scaleX(0); } 3%, 100% { transform: rotate(-7deg) scaleX(1); } }
+  #amount { transform-origin: 0 60%; animation: price 24s ease-in-out infinite; }      /* grows to the right, away from the word beside it */
+  @keyframes price { 0%, 3% { transform: scale(1); } 5.5% { transform: scale(1.06); } 11%, 100% { transform: scale(1); } }
+
+  #offer { position: relative; overflow: hidden; }
+  #offer::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); animation: sweep 24s ease-in-out infinite;
+                  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.4) 50%, transparent 65%); }
+  @keyframes sweep { 0%, 25% { transform: translateX(-100%); } 34%, 100% { transform: translateX(100%); } }
+  #percent, #half { animation: discount 24s ease-in-out infinite; }                    /* the 50% in the ring swells with the one above */
+  @keyframes discount { 0%, 25% { transform: scale(1); } 29% { transform: scale(1.1); } 36%, 100% { transform: scale(1); } }
+
+  #tabby  { animation: tabby 24s ease-in-out infinite; }
+  #tamara { animation: tamara 24s ease-in-out infinite; }
+  @keyframes tabby  { 0%, 50% { transform: scale(1); box-shadow: 0 0 0 rgba(59,255,193,0); }
+                      53% { transform: scale(1.08); box-shadow: 0 0 34px rgba(59,255,193,.7); }
+                      58%, 100% { transform: scale(1); box-shadow: 0 0 0 rgba(59,255,193,0); } }
+  @keyframes tamara { 0%, 54% { transform: scale(1); box-shadow: 0 0 0 rgba(245,163,215,0); }
+                      57% { transform: scale(1.08); box-shadow: 0 0 34px rgba(245,163,215,.7); }
+                      62%, 100% { transform: scale(1); box-shadow: 0 0 0 rgba(245,163,215,0); } }
+
+  #call   { animation: call 24s ease-in-out infinite; }
+  #number { animation: number 24s ease-in-out infinite; }
+  @keyframes call   { 0%, 75% { border-color: rgba(255,255,255,.38); box-shadow: 0 0 0 rgba(255,255,255,0); }
+                      79%, 83% { border-color: #fff; box-shadow: 0 0 34px rgba(255,255,255,.55); }
+                      90%, 100% { border-color: rgba(255,255,255,.38); box-shadow: 0 0 0 rgba(255,255,255,0); } }
+  @keyframes number { 0%, 75% { transform: scale(1); } 79%, 83% { transform: scale(1.05); } 90%, 100% { transform: scale(1); } }
+
+  /* ---------- The ring (repeats the offer, adds the presenter's name; comments may cover it) ---------- */
+  #ring { position: absolute; left: 540px; top: 1572px; }
+  #ring canvas { position: absolute; left: -330px; top: -330px; width: 660px; height: 660px; }
+  /* Same pace as the old ring: about 65 and 40 seconds a lap, in opposite directions, 30 moves a second. */
+  #outer { animation: spin 65s steps(1950) infinite; }
+  #inner { animation: spin 40s steps(1200) infinite reverse; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #disc { position: absolute; left: -186px; top: -186px; width: 372px; height: 372px; border-radius: 50%; background: #000;
+          display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #half { font-size: 140px; line-height: 150px; margin: 10px 18px 0 0; letter-spacing: 3px; color: #ffd23f; -webkit-text-stroke: 12px #b0001e; paint-order: stroke fill; }
+  #who  { font-size: 44px; line-height: 60px; direction: rtl; }
+</style>
+</head>
+<body>
+<iframe id="waves" allow="microphone" src="waves.html?full&calm=0.4&data=../"></iframe>
+
+<div id="ring">
+  <canvas id="outer" width="660" height="660"></canvas>
+  <canvas id="inner" width="660" height="660"></canvas>
+  <div id="disc"><div class="frame"></div><div id="half" class="impact">50%</div><div id="who">خصم للطلاب</div></div>
+</div>
+
+<div id="poster">
+  <div class="frame"></div>
+  <div id="title">معسكر البرمجة</div>
+  <div id="offer"><span>خصم</span><span id="percent" class="impact">50%</span><span>للطلاب</span></div>
+  <div id="was"><span id="old" class="impact">5250</span><span id="once">عرض ل&zwj;مرة واحدة</span></div>
+  <div id="new"><span id="amount" class="impact" data-text="2625">2625</span><span id="unit">ريال</span></div>
+  <div id="pay"><span>قسّطها على 12 شهر</span><img id="tabby" src="logos/tabby.svg" alt="تابي"><img id="tamara" src="logos/tamara.svg" alt="تمارا"></div>
+  <div id="call" hidden><span id="cta">تواصل الآن</span><span id="number"></span></div>
+</div>
+
+<script>
+// ---------- Phone number ----------
+// It lives in phone.txt (git-ignored), so it never reaches the public repo.
+// Look next to this page first, then one folder up, where the old theme keeps it.
+async function loadPhone() {
+  for (const file of ['phone.txt', '../phone.txt']) {
+    try {
+      const r = await fetch(file + '?' + Date.now());
+      const text = r.ok ? (await r.text()).trim() : '';
+      if (!text) continue;
+      document.getElementById('number').textContent = text.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3');
+      document.getElementById('call').hidden = false;
+      syncLoop();
+      return;
+    } catch (e) {}                                      // missing file: try the next one
+  }
+  setTimeout(loadPhone, 5000);                          // not there yet (server just restarting?): ask again
+}
+loadPhone();
+
+// The phone row starts hidden, and its animation only begins once it shows. Give every animation the same
+// start time, so the row takes its turn in the loop however late the number arrives.
+function syncLoop() { document.getAnimations().forEach(a => { a.startTime = 0; }); }
+
+// ---------- Sound effects ----------
+// They tell one story, a developer at work: delete the old price, type the new one, run it, tick the two
+// payment options, type the number. All made in the browser from noise: no files, no melody. LIVE Studio only sends them if
+// "Turn on sound" is on for this Link source. VOLUME 0 = silent.
+const VOLUME = 0.5;
+// One burst of noise that dies away at once: the building block of a key press.
+function tick(out, t, length, type, pitch, loud) {
+  const ctx = out.context, noise = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate), data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  noise.buffer = buffer; filter.type = type; filter.frequency.value = pitch;
+  gain.gain.setValueAtTime(loud, t); gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+  noise.connect(filter).connect(gain).connect(out); noise.start(t);
+}
+// A keyboard key: the click of the switch, the knock of the key hitting the board, then a quieter click as it comes up.
+// weight 1 = normal key, 2 = Enter (deeper and longer). No tones, so nothing sounds like a cartoon.
+function key(out, t, loud, weight = 1) {
+  const vary = 0.9 + Math.random() * 0.2;                // no two presses are quite the same
+  tick(out, t, 0.012, 'bandpass', 3200 * vary / weight ** 0.4, loud * 0.8);
+  tick(out, t + 0.004, 0.05 * weight, 'lowpass', 420 * vary / weight ** 0.5, loud * 1.6);
+  tick(out, t + 0.085 * weight ** 0.5, 0.009, 'bandpass', 4200 * vary, loud * 0.3);
+}
+// A mouse button: a sharp dry click down, a lighter one up.
+function click(out, t, loud) {
+  tick(out, t, 0.010, 'bandpass', 2600, loud);
+  tick(out, t + 0.002, 0.018, 'lowpass', 900, loud * 0.7);
+  tick(out, t + 0.09, 0.008, 'bandpass', 3400, loud * 0.6);
+}
+// Someone typing in the background: short words, small gaps, and now and then a deeper space bar.
+function typing(out, t, length) {
+  for (let at = 0, left = 4; at < length; left--) {
+    key(out, t + at, 0.09 + Math.random() * 0.07, left ? 1 : 1.4);
+    at += 0.09 + Math.random() * 0.08;
+    if (!left) { left = 3 + Math.floor(Math.random() * 5); at += 0.12 + Math.random() * 0.3; }
+  }
+}
+// The room: a computer fan, just loud enough to notice when it is missing. It runs all the time.
+function startFan(out) {
+  const ctx = out.context, noise = ctx.createBufferSource(), low = ctx.createBiquadFilter(), low2 = ctx.createBiquadFilter(), gain = ctx.createGain();
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * 5, ctx.sampleRate), data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  noise.buffer = buffer; noise.loop = true;
+  low.type = low2.type = 'lowpass'; low.frequency.value = low2.frequency.value = 320; gain.gain.value = FAN;
+  noise.connect(low).connect(low2).connect(gain).connect(out); noise.start();
+  out.fan = { gain, low };
+}
+const FAN = 0.07;
+// The code runs: the fan speeds up a little, then settles.
+function fanSpin(out, t) {
+  const { gain, low } = out.fan;
+  gain.gain.setValueAtTime(FAN, t); gain.gain.linearRampToValueAtTime(FAN * 2.6, t + 1); gain.gain.linearRampToValueAtTime(FAN, t + 3);
+  low.frequency.setValueAtTime(320, t); low.frequency.linearRampToValueAtTime(700, t + 1); low.frequency.linearRampToValueAtTime(320, t + 3);
+}
+// Second in the 24-second loop -> sound. Keep these in step with the keyframes above.
+const LOOP = 24;
+const CUES = [
+  ...[0.03, 0.11, 0.19, 0.27, 0.35, 0.43, 0.51, 0.59].map(s => [s, (o, t) => key(o, t, 0.24)]),   // Backspace held: 5250 goes
+  ...[0.80, 0.92, 1.03, 1.15].map(s => [s, (o, t) => key(o, t, 0.4)]),                            // 2 6 2 5
+  [1.38,  (o, t) => key(o, t, 0.75, 2)],                                                          // Enter
+  [3.4,   (o, t) => typing(o, t, 1.8)],
+  [6.0,   (o, t) => fanSpin(o, t)],                                                               // the light sweeps the ribbon
+  [9.4,   (o, t) => typing(o, t, 1.7)],
+  [12.35, (o, t) => click(o, t, 0.6)],                                                            // Tabby
+  [13.3,  (o, t) => click(o, t, 0.6)],                                                            // Tamara
+  [15.2,  (o, t) => typing(o, t, 1.9)],
+  // The number: ten key presses, one per digit, in a slightly uneven human rhythm.
+  ...[0, .11, .21, .38, .48, .60, .77, .87, .98, 1.10].map(d => [18.1 + d, (o, t) => {
+    if (!document.getElementById('call').hidden) key(o, t, 0.36 + Math.random() * 0.1);
+  }]),
+  [21.0,  (o, t) => typing(o, t, 1.6)],
+];
+const audio = new AudioContext(), speaker = audio.createGain();
+speaker.gain.value = VOLUME; speaker.connect(audio.destination);
+startFan(speaker);
+let plannedTo = 0;                                       // page time (seconds) up to which sounds are already planned
+function planSounds() {
+  const now = document.timeline.currentTime / 1000;      // the same clock the animations run on
+  if (audio.state !== 'running') { audio.resume(); return; }   // the browser has not allowed sound (yet)
+  const from = Math.max(now, plannedTo), to = now + 4;       // look ahead, so a timer up to 3s late misses nothing; after that, late sounds are skipped
+  for (let loop = Math.floor(from / LOOP); loop * LOOP < to; loop++)
+    for (const [second, play] of CUES) {
+      const at = loop * LOOP + second;
+      if (at >= from && at < to) play(speaker, audio.currentTime + at - now);
+    }
+  plannedTo = to;
+}
+syncLoop();
+setInterval(planSounds, 1000);
+
+// ---------- Neon word ring ----------
+// The old ring redrew every glowing word on every frame. Blur is slow, so here each ring is painted once
+// and CSS turns the finished picture, which costs almost nothing.
+const FONT = '"Geeza Pro", Helvetica, sans-serif';   // Geeza has no English digits, Helvetica supplies them
+function paintRing(id, phrase, radius, size, hue) {
+  const ctx = document.getElementById(id).getContext('2d');
+  const words = phrase.split(' ');                      // whole words, so the Arabic letters stay joined
+  const circle = 2 * Math.PI * radius;
+  // Width of one phrase at this text size, with a gap after every word.
+  const measure = () => {
+    ctx.font = `bold ${size}px ${FONT}`;
+    const gap = ctx.measureText(' ').width * 1.6;
+    return { gap, total: words.reduce((sum, w) => sum + ctx.measureText(w).width + gap, 0) };
+  };
+  const repeats = Math.max(1, Math.round(circle / measure().total));
+  size *= circle / (repeats * measure().total);         // resize the text so the phrases close the circle exactly
+  const { gap } = measure();
+
+  ctx.translate(330, 330);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  let pos = 0;
+  for (let i = 0; i < repeats * words.length; i++) {
+    const word = words[i % words.length], w = ctx.measureText(word).width;
+    const a = -(pos + w / 2) / radius;                  // minus: Arabic runs right to left, so anticlockwise
+    pos += w + gap;
+    const h = hue + Math.sin(a) * 40;                   // the colour drifts gently around the circle
+    ctx.save();
+    ctx.rotate(a); ctx.translate(0, -radius);
+    ctx.direction = /^\d/.test(word) ? 'ltr' : 'rtl';   // "50%" keeps its order
+    ctx.fillStyle = `hsl(${h}, 100%, 74%)`;
+    ctx.shadowColor = `hsl(${h}, 100%, 60%)`; ctx.shadowBlur = 24;
+    ctx.fillText(word, 0, 0);
+    ctx.restore();
+  }
+}
+paintRing('outer', 'عزام الراشد ✦ مؤسس CAOCAP ومديرها التقني ✦', 276, 42, 300);
+paintRing('inner', 'معسكر البرمجة ✦ خصم 50% للطلاب ✦', 224, 31, 190);
+</script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+{
+ "title": "موقع ياسين",
+ "prompt": "C:\\SITE>",
+ "first": [
+  "build.sh",
+  "أمثلة",
+  "تثبيت.txt",
+  "موقع.يس",
+  "site/style.css",
+  "test.sh",
+  "README.md"
+ ],
+ "site": {
+  "build": [
+   "./build.sh"
+  ],
+  "page": "site/index.html",
+  "style": "site/style.css",
+  "url": "azzam-alrashed.github.io/yasin-site",
+  "looks": [
+   {
+    "file": "موقع.يس",
+    "line": "ضعْ «<header>",
+    "run": [
+     "./build.sh"
+    ],
+    "show": "top",
+    "right": "</p>».",
+    "wrong": "</p>."
+   },
+   {
+    "file": "موقع.يس",
+    "line": "إن كان الأولُ",
+    "run": [
+     "./build.sh"
+    ],
+    "show": "bottom"
+   },
+   {
+    "file": "موقع.يس",
+    "line": "إن كان الثالثُ",
+    "run": [
+     "./build.sh"
+    ],
+    "show": "bottom"
+   },
+   {
+    "file": "site/style.css",
+    "line": "body {",
+    "run": [],
+    "show": "top"
+   },
+   {
+    "file": "site/style.css",
+    "line": "h1 {",
+    "run": [],
+    "show": "top",
+    "right": "clamp(4.5rem, 20vw, 8rem)",
+    "wrong": "2rem"
+   },
+   {
+    "file": "site/style.css",
+    "line": ".button",
+    "run": [],
+    "show": "top"
+   }
+  ]
+ },
+ "scenes": [
+  {
+   "after": "start",
+   "run": "web azzam-alrashed.github.io/yasin-site",
+   "browse": "styled"
+  },
+  {
+   "after": "موقع.يس",
+   "run": "./build.sh"
+  },
+  {
+   "after": "موقع.يس",
+   "run": "web azzam-alrashed.github.io/yasin-site",
+   "browse": "plain"
+  },
+  {
+   "after": "site/style.css",
+   "run": "./build.sh"
+  },
+  {
+   "after": "site/style.css",
+   "run": "web azzam-alrashed.github.io/yasin-site",
+   "browse": "styled"
+  },
+  {
+   "after": "test.sh",
+   "run": "./test.sh",
+   "output": [
+    "the page is complete"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,231 @@
+{
+ "title": "مترجم ياسين",
+ "prompt": "C:\\YASIN>",
+ "first": [
+  "Makefile",
+  "compiler/src/yasin.h",
+  "compiler/src/text.c",
+  "compiler/src/lexer.c",
+  "compiler/src/words.c",
+  "compiler/src/units.c",
+  "compiler/src/parser.c",
+  "compiler/src/codegen.c",
+  "runtime/yasin_runtime.c",
+  "runtime/net",
+  "runtime/yasin_web.c",
+  "compiler/src/eval.c",
+  "compiler/src/main.c",
+  "examples",
+  "tests",
+  "benchmarks",
+  "tools",
+  "stdlib",
+  "docs"
+ ],
+ "programs": {
+  "folder": "../programs/yasin",
+  "build": ["make"],
+  "run": ["build/yasin", "شغّل", "{file}"],
+  "type": "yasin شغّل {file}"
+ },
+ "scenes": [
+  {
+   "after": "compiler/src/text.c",
+   "run": "make build/text.o",
+   "output": [
+    "cc -O2 -g -std=gnu11 -Wall -Wextra -c -o build/text.o compiler/src/text.c"
+   ]
+  },
+  {
+   "after": "compiler/src/lexer.c",
+   "run": "make build/lexer.o",
+   "output": [
+    "cc -O2 -g -std=gnu11 -Wall -Wextra -c -o build/lexer.o compiler/src/lexer.c"
+   ]
+  },
+  {
+   "after": "compiler/src/words.c",
+   "run": "make build/words.o",
+   "output": [
+    "cc -O2 -g -std=gnu11 -Wall -Wextra -c -o build/words.o compiler/src/words.c"
+   ]
+  },
+  {
+   "after": "compiler/src/units.c",
+   "run": "make build/units.o",
+   "output": [
+    "cc -O2 -g -std=gnu11 -Wall -Wextra -c -o build/units.o compiler/src/units.c"
+   ]
+  },
+  {
+   "after": "compiler/src/parser.c",
+   "run": "make build/parser.o",
+   "output": [
+    "cc -O2 -g -std=gnu11 -Wall -Wextra -c -o build/parser.o compiler/src/parser.c"
+   ]
+  },
+  {
+   "after": "compiler/src/codegen.c",
+   "run": "make build/codegen.o",
+   "output": [
+    "cc -O2 -g -std=gnu11 -Wall -Wextra -c -o build/codegen.o compiler/src/codegen.c"
+   ]
+  },
+  {
+   "after": "compiler/src/main.c",
+   "run": "make",
+   "output": [
+    "cc -c -o build/eval.o compiler/src/eval.c",
+    "cc -c -o build/main.o compiler/src/main.c",
+    "cc -pthread -o build/yasin build/*.o"
+   ]
+  },
+  {
+   "after": "compiler/src/main.c",
+   "run": "build/yasin --version",
+   "output": [
+    "ياسين 0.1.0"
+   ]
+  },
+  {
+   "after": "examples/توته.يس",
+   "run": "build/yasin شغّل examples/توته.يس",
+   "output": [
+    "توته حبيبة"
+   ]
+  },
+  {
+   "after": "examples/٠١-ترحيب.يس",
+   "run": "build/yasin شغّل examples/٠١-ترحيب.يس",
+   "output": [
+    "السلامُ عليكم ورحمةُ اللهِ وبركاتُه"
+   ]
+  },
+  {
+   "after": "examples/٠٢-متغير.يس",
+   "run": "build/yasin شغّل examples/٠٢-متغير.يس",
+   "output": [
+    "٢٠"
+   ]
+  },
+  {
+   "after": "examples/٠٣-تعديل.يس",
+   "run": "build/yasin شغّل examples/٠٣-تعديل.يس",
+   "output": [
+    "١"
+   ]
+  },
+  {
+   "after": "examples/٠٤-حساب.يس",
+   "run": "build/yasin شغّل examples/٠٤-حساب.يس",
+   "output": [
+    "١٥"
+   ]
+  },
+  {
+   "after": "examples/١٣-عد.يس",
+   "run": "build/yasin شغّل examples/١٣-عد.يس",
+   "output": [
+    "١",
+    "٢",
+    "٣",
+    "٤",
+    "٥",
+    "٦",
+    "٧",
+    "٨",
+    "٩",
+    "١٠"
+   ]
+  },
+  {
+   "after": "examples/١٤-تنازلي.يس",
+   "run": "build/yasin شغّل examples/١٤-تنازلي.يس",
+   "output": [
+    "١٠",
+    "٩",
+    "٨",
+    "٧",
+    "٦",
+    "٥",
+    "٤",
+    "٣",
+    "٢",
+    "١"
+   ]
+  },
+  {
+   "after": "examples/١٦-جدول.يس",
+   "run": "build/yasin شغّل examples/١٦-جدول.يس",
+   "output": [
+    "١١",
+    "٢٢",
+    "٣٦",
+    "٤٢٤",
+    "٥١٢٠",
+    "٦٧٢٠",
+    "٧٥٠٤٠",
+    "٨٤٠٣٢٠",
+    "٩٣٦٢٨٨٠",
+    "١٠٣٦٢٨٨٠٠"
+   ]
+  },
+  {
+   "after": "examples/٢١-قائمة.يس",
+   "run": "build/yasin شغّل examples/٢١-قائمة.يس",
+   "output": [
+    "٩",
+    "٤٩",
+    "٢٥"
+   ]
+  },
+  {
+   "after": "examples/٢٨-سجل.يس",
+   "run": "build/yasin شغّل examples/٢٨-سجل.يس",
+   "output": [
+    "زيد"
+   ]
+  },
+  {
+   "after": "examples/٢٩-خطأ.يس",
+   "run": "build/yasin شغّل examples/٢٩-خطأ.يس",
+   "output": [
+    "القائمة خالية",
+    "٠"
+   ]
+  },
+  {
+   "after": "examples/٣٠-ملفات.يس",
+   "run": "build/yasin شغّل examples/٣٠-ملفات.يس",
+   "output": [
+    "<h1>أهلًا</h1><p>من ياسين</p>",
+    "الملف «build/غائبة.html» غير موجود"
+   ]
+  },
+  {
+   "after": "examples/٣١-وحدات.يس",
+   "run": "build/yasin شغّل examples/٣١-وحدات.يس",
+   "output": [
+    "١٥",
+    "٩",
+    "٦"
+   ]
+  },
+  {
+   "after": "examples/٣٢-إجراء.يس",
+   "run": "build/yasin شغّل examples/٣٢-إجراء.يس",
+   "output": [
+    "مرحبًا يا أحمد",
+    "مرحبًا يا منى",
+    "٧"
+   ]
+  },
+  {
+   "after": "tests/web.sh",
+   "run": "tests/run.sh",
+   "output": [
+    "نجح 221، وفشل 0"
+   ]
+  }
+ ]
+}
