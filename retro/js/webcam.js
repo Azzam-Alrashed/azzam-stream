@@ -3,6 +3,7 @@
 // The page reads the camera itself (class Camera). If it may not, crt.js leaves the middle of the window see-through
 // and the camera source behind this page in LIVE Studio shows through instead: steady, but still you.
 // Places are on the PC's picture (882 x 756), except CAMERA.
+import { config } from './config.js';
 export const WINDOW = { x: 578, y: 103, w: 260, h: 250 };
 export const HOLE = { x: 589, y: 145, w: 238, h: 170 };
 // The smaller webcam window under the advert, above the Notepad.
@@ -44,7 +45,7 @@ export function drawSmall(ctx, now) {
   box(x + 12, y + 12, w, h, 'rgba(0,0,0,.55)');
   box(x, y, w, h, '#fff'); box(x + 3, y + 3, w - 3, h - 3, '#555'); box(x + 3, y + 3, w - 6, h - 6, '#c3c3c3');
   box(x + 6, y + 6, w - 12, 26, '#000082');
-  ctx.font = 'bold 19px Menlo, monospace'; ctx.fillStyle = '#fff'; ctx.fillText('WEBCAM', x + 14, y + 20);
+  ctx.font = 'bold 19px Menlo, monospace'; ctx.fillStyle = '#fff'; ctx.fillText(config.film === 'screen' ? 'MY MAC' : 'WEBCAM', x + 14, y + 20);
   ctx.fillStyle = '#ff5a5a'; ctx.fillText(now % 1600 < 900 ? '● LIVE' : '  LIVE', x + w - 86, y + 20);
   box(hole.x, hole.y, hole.w, hole.h, '#000');
   ctx.font = 'bold 15px Menlo, monospace'; ctx.fillStyle = '#ffd23c';

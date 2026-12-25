@@ -10,7 +10,7 @@ import { MacKeys } from './keys.js';
 import { MacSound } from './sound.js';
 
 const get = id => document.getElementById(id);
-const photo = get('mac'), mac = new PC(), camera = ['both', 'camera'].includes(config.corner) ? new Camera() : null;
+const photo = get('mac'), mac = new PC(), camera = config.camera ? new Camera() : null;
 if (camera) { camera.open(config.lens); openPhoto(photo, { ...CAM, x: CAM.x + PLACE.x, y: CAM.y + PLACE.y }); }
 const desktop = new Desktop(get('display'), camera, config.label);
 const room = new Room(get('waves'), document.createElement('i'));

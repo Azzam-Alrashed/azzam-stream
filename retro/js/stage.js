@@ -1,10 +1,16 @@
 // Things that happen on the desk, in front of the photo. 'floppy': a disk leaves the desk and goes into the drive.
+// 'box': a software box with a name on it opens, and its disk goes into the drive.
+// 'book': a thick hardcover falls on the desk and opens at page 4.
 // 'fire': the PC glitches, fills with errors, sparks and burns, and coffee from the mug puts it out.
 // The disk, the mug and the desk without them are cut from the photo: assets/disk, desk, mug and desk-mug.png.
 import { Flame } from './flame.js';
-export const LENGTH = { floppy: 6200, fire: 23000 };                       // ms
+import { Box, corners } from './box.js';
+import { Book } from './book.js';
+export const LENGTH = { floppy: 6200, box: 12800, book: 22400, fire: 23000 };                       // ms
 export const DARK = 18600;                                                // when the PC restarts, unseen: its screen is off
 
+const TURN = 1500;                                                        // a page goes over, ms
+const POP = 4300, IN = 9700;                                              // the box pops open; its disk is in the drive
 const HOME = [[129, 1758], [313, 1729], [378, 1837], [178, 1882]];         // the disk's corners on the desk
 const SLOT = { x: 712, y: 1262, w: 254 };                                  // the opening of the drive
 const VENT = { x: 300, y: 1262, w: 190 };                                  // where it burns
@@ -41,11 +47,14 @@ export class Stage {
   hear(event, now) {
     if (event.type !== 'scene') return;
     if (event.over) { this.out ||= event.name === 'floppy'; this.setDesk(false); return; }      // it was played before a reload
+    if (event.name === 'box') { this.box = new Box(event.label || 'AI'); this.fresh = this.held = this.from = null; }
+    if (event.name === 'book') { this.novel ??= new Book(); this.still = null; }
     this.errors = [...ERRORS].sort(() => Math.random() - 0.5); this.scene = event.name; this.since = now; this.last = now; this.bits = [];
   }
 
   // The desk as it is now: without the disk when it is in the drive, without the mug while it is in the air.
   async setDesk(mugAway) {
+    this.desk.textBaseline = 'middle';                                    // a mark: gone if the browser resets the canvas, see draw
     this.steam(!mugAway);
     await Promise.all(Object.values(this.images).map(image => image.decode()));
     this.desk.clearRect(0, 0, 1080, 230);
@@ -84,18 +93,22 @@ export class Stage {
   }
 
   draw(now) {
+    if (this.desk.textBaseline !== 'middle') this.setDesk(!!this.away);
     if (!this.scene) { if (this.burnt > 0) this.fade(now); return; }
     const t = now - this.since, { front } = this;
     front.clearRect(0, 0, 1080, 1920);
-    if (this.scene === 'floppy') this.floppy(t); else this.fire(t, now);
+    if (this.scene === 'floppy') this.floppy(t); else if (this.scene === 'box') this.unbox(t); else if (this.scene === 'book') this.read(t); else if (this.scene === 'reading') this.hold(t, now); else this.fire(t, now);
     this.last = now;
-    if (t < LENGTH[this.scene]) return;
+    if (!this.scene || this.scene === 'reading' || t < LENGTH[this.scene]) return;
     this.burnt = this.scene === 'fire' ? now + 90000 : 0;                  // the black mark goes away in the end
     this.scene = null; this.dark = 0; this.bits = []; front.clearRect(0, 0, 1080, 1920);
   }
 
+  // What the cat should come and look at: null, or where it is on the glass and whether it just popped.
+  wonder(now) { const t = now - this.since; if ((this.scene === 'book' || this.scene === 'reading') && t > 300 && t < 8000) return { x: 235, y: 1000, pop: t > 560 && t < 860 }; return this.scene === 'box' && t > 500 && t < IN ? { x: 235, y: t < 7000 ? 1000 : 860, pop: t > POP && t < POP + 300 } : null; }
+
   // The disk is working in the drive: its light blinks.
-  busy(now) { const t = now - this.since; return this.scene === 'floppy' && t > 4100; }
+  busy(now) { const t = now - this.since; return (this.scene === 'floppy' && t > 4100) || (this.scene === 'box' && t > IN); }
 
   floppy(t) {
     if (!this.out) { this.out = true; this.setDesk(false); }
@@ -112,9 +125,126 @@ export class Stage {
     front.restore();
   }
 
+  // The box drops on the desk, shows its name, rattles as if something wants out, and pops open.
+  unbox(t) {
+    if (t > IN) { this.glitter(t - IN, 30, SLOT.x + SLOT.w / 2, SLOT.y, 0.5); return; }
+    const { front } = this, sheet = (...all) => this.sheet(...all), foot = 1800;
+    this.fresh ??= this.images.disk.complete ? this.box.disk(this.images.disk, HOME.map(([x, down]) => [x - 100, down - 1690]), sheet) : null;
+    const fall = clamp(t / 620), leave = part(t, 7300, 8300), out = part(t, POP + 250, 5900), go = part(t, 7000, 8500), push = part(t, 8900, IN);
+    const hop = t < 620 ? 0 : 90 * Math.abs(Math.sin((t - 620) / 150)) * Math.exp(-(t - 620) / 190);                       // it bounces
+    const rattle = [2700, 3250, 3800].reduce((sum, at, i) => sum + (t > at && t < at + 330 ? (i + 1) / 3 * Math.sin(Math.PI * (t - at) / 330) : 0), 0);
+    const kick = t > POP ? Math.exp(-(t - POP) / 160) : 0, wide = clamp((t - POP) / 170), open = t > POP ? wide * (1 + 0.16 * Math.sin((t - POP) / 55) * Math.exp(-(t - POP) / 220)) : 0;
+    const x = 540 + 9 * rattle * Math.sin(t / 17), y = foot - (1 - fall * fall) * 2300 - hop - 34 * rattle * Math.abs(Math.sin(t / 55)) + 18 * kick + 740 * leave * leave;
+    const turn = mix(mix(-0.9, 0.62, clamp(t / 900)), 0.3, part(t, 1000, 2000)), tilt = 0.075 * rattle * Math.sin(t / 27) + 0.05 * Math.sin((t - 620) / 90) * (t > 620) * Math.exp(-(t - 620) / 260);
+    for (let i = 0; i < 12 && t > 620 && t < 1500; i++) {                                                                  // dust where it lands
+      const old = (t - 620) / 880, side = i % 2 ? 1 : -1, size = 60 + 90 * old; front.globalAlpha = 0.55 * (1 - old);
+      front.drawImage(this.vapour, 540 + side * (130 + (40 + i * 17) * Math.sqrt(old)) - size / 2, foot - 10 - (i * 37 % 40) * old - size / 2, size, size);
+    }
+    front.globalAlpha = 1;
+    const mouth = foot - 400, shine = t > POP ? Math.min(1, (t - POP) / 120) * (1 - part(t, 6300, 7300)) : 0;
+    if (shine > 0) this.rays(540, mouth, t, shine);
+    front.save(); front.translate(x, y); front.rotate(tilt); front.translate(-x, -y);
+    const held = t > POP && this.fresh && go === 0;
+    const spots = this.box.draw(front, sheet, { x, y, turn, open, out: Math.min(out, 0.02), disk: null, gleam: clamp((t - 1500) / 900), leak: rattle + shine, inside: held && out < 0.62 ? spots => this.spin(spots, out, t) : null });
+    front.restore();
+    if (held && out >= 0.62) this.held = this.spin(spots, out, t); else if (go === 0) this.held = null;
+    if (t > POP) this.glitter(t - POP, 110, 540, mouth, 1);
+    if (kick > 0.03) { front.globalAlpha = 0.75 * kick; front.globalCompositeOperation = 'lighter'; front.drawImage(this.flame, 540 - 520, mouth - 460, 1040, 920); front.globalCompositeOperation = 'source-over'; front.globalAlpha = 1; }
+    if (go === 0 || !this.fresh) return;
+    this.held ??= this.spin(spots, 1, t); this.from ??= this.held;
+    const down = mix(SLOT.y + 34, SLOT.y - 92, push), there = [[SLOT.x + 14, down], [SLOT.x + SLOT.w - 14, down], [SLOT.x + SLOT.w, down + 78], [SLOT.x, down + 78]];
+    const at = this.from.map(([a, b], i) => [mix(a, there[i][0], go), mix(b, there[i][1], go) - 110 * Math.sin(Math.PI * go)]);
+    front.save();
+    if (push > 0) { front.beginPath(); front.rect(0, SLOT.y, 1080, 700); front.clip(); }
+    this.sheet(this.fresh, corners(this.fresh), at); front.restore();
+  }
+
+  // The book slams down and the whole desk feels it; it shows how thick it is, opens, and its first pages go over to page 4.
+  // Then a marker goes over what matters.
+  // held: the chat holds the book: { spread, leave, idle: the number of the open pages when nothing moves, or false }
+  read(t, held = null) {
+    const { front } = this, foot = 1800, since = t - 560, leave = held ? held.leave : part(t, 21000, 22300), quiet = held ? held.idle !== false : t > 14200 && t < 21000, room = front.canvas.parentElement;
+    const hit = since > 0 && since < 700 ? Math.exp(-since / 120) : 0;
+    if (room) room.style.transform = hit > 0.01 ? `translate(${(7 * hit * Math.sin(since / 13)).toFixed(1)}px, ${(15 * hit * Math.cos(since / 19)).toFixed(1)}px)` : '';
+    const near = 1 + 0.025 * part(t, 8000, 21000);                         // the eye comes slowly closer
+    front.save(); front.translate(540, 1500); front.scale(near, near); front.translate(-540, -1500);
+    if (held && this.stillOf !== held.idle) { this.still = null; this.stillOf = held.idle; }
+    if (quiet && this.still) front.drawImage(this.still, 0, 0);            // nothing else moves while people read
+    else {
+      const fall = clamp(t / 560), hop = since < 0 ? 0 : 30 * Math.abs(Math.sin(since / 115)) * Math.exp(-since / 120);
+      for (let i = 0; i < 26 && since > 0 && since < 1500; i++) {          // dust: it is heavy
+        const old = since / 1500, side = i % 2 ? 1 : -1, size = 50 + (120 + i * 7) * old; front.globalAlpha = 0.6 * (1 - old) ** 1.5;
+        front.drawImage(this.vapour, 540 + side * (150 + (50 + i * 15) * Math.sqrt(old)) - size / 2, foot - 4 - (i * 37 % 90) * old - size / 2, size, size * 0.8);
+      }
+      front.globalAlpha = 1;
+      const turn = mix(mix(1.1, 0.62, fall), mix(-0.66, 0, part(t, 3300, 4500)), part(t, 1400, 2700));      // first its back, then its pages, then its face
+      const shape = { x: 540, y: foot - (1 - fall * fall) * 2300 - hop + 900 * leave * leave, turn, open: clamp((t - 3800) / 1500), flip: clamp((t - 5200) / 3300), size: mix(1, 1.08, part(t, 4000, 5600)), gleam: clamp((t - 1700) / 1700), marked: held ? 0 : clamp((t - 9200) / 4600) * 4, spread: held?.spread };
+      const target = quiet ? (this.still = Object.assign(document.createElement('canvas'), { width: 1080, height: 1920 })).getContext('2d') : front;
+      this.novel.draw(target, shape);
+      if (quiet) front.drawImage(this.still, 0, 0);
+    }
+    front.restore();
+  }
+
+  // An order from the chat for the book: open, next, back, close, or page with its number. What comes while a page is
+  // turning waits its turn.
+  order(what, now, number = 0) {
+    const t = now - this.since, start = since => { this.novel ??= new Book(); Object.assign(this, { scene: 'reading', since, last: now, still: null, stillOf: null, chat: { from: 0, to: 0, when: -9999, touched: now, closing: 0, waiting: [] } }); };
+    if (!this.scene && (what === 'open' || what === 'page')) { start(now); this.heard?.('reading'); if (what === 'open') return; }
+    if (this.scene === 'book' && t > 8800 && t < 20500) start(now - 8800);                          // the show's own book: now it is theirs
+    const { chat } = this;
+    if (this.scene !== 'reading' || chat.closing) return;
+    chat.touched = now;
+    if (now - this.since < 8600 || now - chat.when < TURN) { if (chat.waiting.length < 5) chat.waiting.push([what, number]); return; }
+    if (what === 'close') { chat.closing = now; this.heard?.('close'); return; }
+    const to = clamp(what === 'next' ? chat.to + 1 : what === 'back' ? chat.to - 1 : what === 'page' ? Book.at(number) : chat.to, 0, this.novel.count - 1);
+    if (to !== chat.to) { Object.assign(chat, { from: chat.to, to, when: now }); this.heard?.('page'); }
+  }
+
+  // The book while the chat holds it. After a while without orders it goes away, so the desk is free again.
+  hold(t, now) {
+    const { chat, front } = this;
+    if (chat.waiting.length && t > 8600 && now - chat.when > TURN && !chat.closing) this.order(...(([what, number]) => [what, now, number])(chat.waiting.shift()));
+    if (!chat.closing && now - chat.touched > 90000) chat.closing = now;
+    if (chat.closing && now - chat.closing > 1300) { this.scene = null; front.clearRect(0, 0, 1080, 1920); return; }
+    const far = clamp((now - chat.when) / TURN), idle = t > 8600 && far === 1 && !chat.closing;
+    if (idle && this.stillOf === chat.to && now - chat.when > TURN + 200) this.novel.spread(Math.min(chat.to + 1, this.novel.count - 1));      // the next one is ready before it is wanted
+    this.read(Math.min(t, 8700), { spread: [chat.from, chat.to, far], leave: part(now - chat.closing, 0, 1300) * !!chat.closing, idle: idle && chat.to });
+  }
+
+  // The disk on its way up, turning twice around itself. Gives back its corners. out: 0 in the box, 1 above it
+  spin(spots, out, t) {
+    const up = 470 * out + 12 * Math.sin(t / 260) * part(out, 0.9, 1), angle = 4 * Math.PI * part(out, 0.15, 1), k = Math.cos(angle), mid = (spots[0][0] + spots[1][0] + spots[2][0] + spots[3][0]) / 4;
+    const thin = Math.abs(k) < 0.05 ? 0.05 : Math.abs(k), at = spots.map(([a, b]) => [mid + (a - mid) * thin, b - up]);
+    this.sheet(k >= 0 ? this.fresh : this.box.back, corners(this.fresh), at); return at;
+  }
+
+  // Light out of the open box.
+  rays(x, y, t, much) {
+    const { front } = this; front.save(); front.globalCompositeOperation = 'lighter'; front.translate(x, y);
+    for (let i = 0; i < 9; i++) {
+      const lean = (i - 4) * 0.23 + 0.05 * Math.sin(t / 420 + i * 1.7), long = 760 + 120 * Math.sin(t / 300 + i * 2.3), wide = 0.05 + 0.02 * Math.sin(t / 250 + i), at = a => [Math.sin(a) * long, -Math.cos(a) * long];
+      const light = front.createLinearGradient(0, 0, ...at(lean)); light.addColorStop(0, `rgba(255,214,120,${0.36 * much})`); light.addColorStop(1, 'rgba(255,190,80,0)');
+      front.fillStyle = light; front.beginPath(); front.moveTo(-60 + i * 15, 0); front.lineTo(...at(lean - wide)); front.lineTo(...at(lean + wide)); front.lineTo(-45 + i * 15, 0); front.fill();
+    }
+    front.restore();
+  }
+
+  // Bits of gold and coloured paper thrown up from a place, t ms ago.
+  glitter(t, many, x, y, power) {
+    const { front } = this, s = t / 1000;
+    for (let i = 0; i < many; i++) {
+      const luck = n => { const v = Math.sin(i * 12.99 + n * 78.23) * 43758.55; return v - Math.floor(v); }, life = (1.8 + 1.8 * luck(1)) * (0.5 + power / 2);
+      if (s > life) continue;
+      const slow = (1 - Math.exp(-1.6 * s)) / 1.6, px = x + (luck(2) - 0.5) * 1500 * power * slow + 22 * Math.sin(s * 5 + i), py = y - (700 + 1300 * luck(3)) * power * slow + 230 * s * s * power;
+      front.save(); front.globalAlpha = Math.min(1, (life - s) * 2.5); front.translate(px, py); front.rotate(luck(4) * 6 + s * (luck(5) - 0.5) * 12); front.scale(1, Math.cos(s * (6 + 8 * luck(6)) + i));
+      front.fillStyle = ['#d9a441', '#fbe6a6', '#f4ead2', '#2f8fd8', '#e0453a', '#55d6c2'][i % 6]; const size = (9 + 11 * luck(7)) * (0.6 + 0.4 * power); front.fillRect(-size / 2, -size / 3, size, size * 0.66); front.restore();
+    }
+  }
+
   // Lays a picture's four-cornered part on any four corners, in small triangles.
-  sheet(image, from, to) {
-    const { front } = this, N = 8;
+  sheet(image, from, to, front = this.front) {
+    const N = 8;
     const at = (c, u, v) => [0, 1].map(k => (1 - v) * ((1 - u) * c[0][k] + u * c[1][k]) + v * ((1 - u) * c[3][k] + u * c[2][k]));
     const piece = (a, b, c) => {
       const [A, B, C] = [a, b, c].map(p => at(from, ...p)), [P, Q, R] = [a, b, c].map(p => at(to, ...p));

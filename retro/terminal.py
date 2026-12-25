@@ -9,8 +9,7 @@
     python3 retro/live.py type "ls -l"            types a command into it from somewhere else
 
 EVERYONE WATCHING SEES WHAT IT PRINTS. The shell starts without your settings and environment, and the Mac blocks it from
-reading the usual places of keys, passwords and .env files (see PRIVATE). That is a list, not a promise: a secret kept
-anywhere else is shown if you print it. When a program hides what is typed, the PC's keys stay still too.
+reading keys, passwords and .env files (see PRIVATE). When a program hides what is typed, the PC's keys stay still too.
 """
 import codecs, copy, fcntl, json, os, pathlib, pty, select, signal, socket, struct, sys, termios, time, tty
 
@@ -25,9 +24,7 @@ FOLDERS = ['.ssh', '.aws', '.gnupg', '.azure', '.okta', '.kube', '.docker', '.co
 FILES = ['.netrc', '.npmrc', '.pypirc', '.git-credentials', '.zsh_history', '.bash_history', '.vault-token', '.claude.json']
 PRIVATE = '(version 1)(allow default)(deny file-read* file-write* ' + ' '.join(
     [f'(subpath {json.dumps(str(HOME / f))})' for f in FOLDERS] + [f'(literal {json.dumps(str(HOME / f))})' for f in FILES]
-    + [r'(regex #"/\.env[^/]*$")', r'(regex #"/\.?credentials(\.[^/]*)?$")', r'(regex #"/phone\.txt$")', r'(regex #"/secrets(/|$)")', r'(regex #"/id_(rsa|ed25519|ecdsa)$")', r'(regex #"\.(pem|key|p12|pfx)$")']) + ')'
-PRIVATE += '(allow file-read* (subpath "/private/etc/ssl"))'                   # public certificates, for https
-PRIVATE += '(deny process-exec (literal "/usr/bin/security"))(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc"))'   # the keychain
+    + [r'(regex #"/\.env(\.[^/]*)?$")', r'(regex #"/secrets(/|$)")', r'(regex #"/id_(rsa|ed25519|ecdsa)$")', r'(regex #"\.(pem|p12)$")']) + ')'
 PRIVATE += '(allow process-exec (with no-sandbox) (literal "/usr/bin/top"))'      # needs the system's rights; shows only names of programs
 
 

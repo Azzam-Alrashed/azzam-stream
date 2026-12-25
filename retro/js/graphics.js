@@ -19,8 +19,8 @@ export const pictureFight = picture => { const order = orders(picture).find(([na
 export const pictureSounds = picture => orders(picture).filter(([name]) => name === 'صوت').map(([, name]) => name);
 
 const canvas = document.createElement('canvas'); canvas.width = WIDTH * FINE; canvas.height = HEIGHT * FINE;
-const card = canvas.getContext('2d'); card.scale(FINE, FINE);  card.lineCap = 'round';
-const old = document.createElement('canvas'); old.width = canvas.width; old.height = canvas.height;
+const card = canvas.getContext('2d', { willReadFrequently: true });       // kept in normal memory: a reset of the graphics chip would wipe the picture
+const old = document.createElement('canvas'); old.width = canvas.width; old.height = canvas.height; old.getContext('2d', { willReadFrequently: true });
 const gold = card.createLinearGradient(90, 20, 560, 700);
 [[0, '#fff0b8'], [0.14, '#d9a441'], [0.3, '#8f6420'], [0.42, '#f3d27e'], [0.55, '#b98530'], [0.7, '#fbe6a6'], [0.85, '#c8953a'], [1, '#8f6420']].forEach(([at, ink]) => gold.addColorStop(at, ink));
 let scene = null, sceneBefore = null;                                    // { box, lines }: a 3D picture that moves by itself
@@ -76,6 +76,7 @@ function paint([name, ...words]) {
 
 export function drawGraphics(ctx, { lines, before, since }, now) {
   if (shown !== lines) {
+    card.setTransform(FINE, 0, 0, FINE, 0, 0); card.lineCap = 'round';      // every time: the browser may reset the canvas during a long stream
     if (!before[0]) { card.fillStyle = '#000'; card.fillRect(0, 0, WIDTH, HEIGHT); mouse = null; }
     if (typing) paint(['نص', ...typing.place, ...typing.text.split(' ')]);
     if (scene) { const [x, y, w, h] = scene.box; card.drawImage(stage, 0, 78, WIDTH, HEIGHT - 78, x, y, w, h); }

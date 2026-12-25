@@ -18,14 +18,14 @@ export class Hook {
   draw(pc) {
     const { ctx } = this, percent = this.percent(pc), running = percent === 100 && !this.news;
     const say = this.news ? this.news : running ? 'يشتغل الحين' : `باقي ${100 - percent}% ونشغّله`;
-    if (say === this.shown) return;
+    if (say === this.shown && ctx.textBaseline === 'middle') return;            // not 'middle': the browser reset the canvas, so draw it again
     this.shown = say;
     ctx.clearRect(0, 0, W, H); ctx.textBaseline = 'middle'; ctx.direction = 'rtl';
     ctx.shadowColor = '#000'; ctx.shadowBlur = 12;
     ctx.textAlign = 'center'; ctx.font = `bold 52px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(this.words, W / 2, 28, RIGHT - LEFT);
     ctx.textAlign = 'right'; ctx.font = `bold 28px ${FONT}`; ctx.fillStyle = running ? '#6dff8f' : '#ffd23c'; ctx.fillText(say, RIGHT, 74);
     ctx.shadowBlur = 0;
-    const end = RIGHT - 250, wide = end - LEFT, bar = (w, ink) => { ctx.fillStyle = ink; ctx.beginPath(); ctx.roundRect(end - w, 67, w, 14, 7); ctx.fill(); };
+    const end = Math.min(RIGHT - 250, RIGHT - ctx.measureText(say).width - 28), wide = end - LEFT, bar = (w, ink) => { ctx.fillStyle = ink; ctx.beginPath(); ctx.roundRect(end - w, 67, w, 14, 7); ctx.fill(); };
     bar(wide, 'rgba(255,255,255,.22)'); if (percent > 1) bar(wide * percent / 100, running ? '#6dff8f' : '#ffd23c');       // it fills from the right, as we read
   }
 }

@@ -8,7 +8,8 @@
     python3 retro/live.py write game.py notes.txt < game.py      the same, and Notepad explains: one line of notes
                                                         for each line of code that is not empty
     python3 retro/live.py write game.py notes.txt --ready 20 < game.py      the first 20 lines are there already
-    python3 retro/live.py scene floppy "..."             something happens on the desk (js/stage.js): floppy or fire, and the headline meanwhile
+    python3 retro/live.py scene floppy "..."             something happens on the desk (js/stage.js): floppy, fire or book, and the headline meanwhile
+    python3 retro/live.py scene box "..." "name"          a software box with this name opens, and its disk goes into the drive
     python3 retro/live.py cd folder                      only the PC's prompt changes
     python3 retro/live.py type "ls"                     types into the real terminal (terminal.py), and Enter
     python3 retro/live.py voice                          has every note read aloud (voice.py says how to install the voice)
@@ -110,8 +111,8 @@ def main():
         print('\n'.join(lines[:60]), f'\n[exit {code}, {len(lines)} lines]')
         show['steps'].append({'run': args[cut - 1], 'output': lines, 'frame': frame, 'look': look, 'note': options.get('--note', ''), 'voice': speak(options.get('--note')),
                               **({'again': {'command': args[cut + 1:], 'folder': os.getcwd()}} if options.get('--again') == 'yes' else {}), **({'cut': True} if '--pictures' in options else {})})
-    elif what == 'scene' and len(args) == 2 and args[0] in ('floppy', 'fire'):
-        show['steps'].append({'scene': args[0], 'say': args[1]})
+    elif what == 'scene' and (len(args) == 2 and args[0] in ('floppy', 'fire', 'book') or len(args) == 3 and args[0] == 'box'):
+        show['steps'].append({'scene': args[0], 'say': args[1], **({'label': args[2]} if args[2:] else {})})
     elif what == 'cd' and len(args) == 1:
         show['steps'].append({'run': f'cd {args[0]}', 'output': [], 'prompt': f'C:\\{args[0]}>' if args[0] != '..' else 'C:\\>'})
     elif what == 'type' and len(args) == 1:

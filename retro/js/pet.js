@@ -11,7 +11,7 @@ const blend = (a, b, p) => (Array.isArray(a) ? a.map((v, i) => blend(v, b[i], p)
 export class Pet {
   constructor(hear = () => {}) {
     Object.assign(this, { body: new Body(), hear, x: 700, y: AD.y, high: true, yaw: YOU, drawn: 0, last: 0, now: 0, pose: structuredClone(POSES.lie), want: 'lie', target: null,
-      ears: [0, 0], flick: [0, 0], lids: 0, blinkAt: 0, flickAt: 0, look: [0, 0, 0], tilt: 0, sway: 0, jaw: 0, paw: null, pace: 0, phase: 0, away: false });
+      ears: [0, 0], flick: [0, 0], lids: 0, blinkAt: 0, flickAt: 0, look: [0, 0, 0], tilt: 0, sway: 0, jaw: 0, paw: null, pace: 0, phase: 0, away: false, asked: [] });
     this.life = this.mind();
   }
 
@@ -87,10 +87,53 @@ export class Pet {
     this.away = false; this.y = this.ground(this.pc); yield* this.go(R(90, 200), 45); yield* this.watch();              // carefully
   }
 
+  // Something new on the desk: she comes to the edge of the glass, looks at it and jumps when it pops.
+  *marvel() {
+    this.shut = false; this.jaw = 0; this.paw = null; this.nod = 0;
+    if (this.high) yield* this.leap(480, 0, false);
+    yield* this.go(bound(this.curious?.x ?? 440, 90, 520), 260); this.want = 'sit'; this.face = YOU;
+    while (this.curious && !this.scared && !this.asked.length) {
+      this.target = [this.curious.x, this.curious.y]; this.tilt = 0.3 * Math.sin(this.now / 900);
+      if (this.curious.pop) { const from = this.now; this.want = 'fall'; while (this.now < from + 420) { this.hop = 60 * Math.sin(Math.PI * (this.now - from) / 420); yield; } this.hop = 0; this.want = 'sit'; }
+      yield;
+    }
+    this.tilt = 0; this.target = null;
+  }
+
+  // The chat asks for something: see obey(). She does it at once, and up to three wait their turn.
+  order(what) {
+    if (this.away || this.scared || this.asked.length >= 3) return;
+    this.asked.push(what);
+    if (!this.flying && !this.busy) { this.life = this.mind(); this.hop = 0; }
+  }
+  *obey(what) {
+    this.busy = true; Object.assign(this, { shut: false, jaw: 0, paw: null, nod: 0, wiggle: 0, pace: 0, tilt: 0, target: null });
+    if (what === 'jump') for (let i = 0; i < 2 && !this.scared; i++) {
+      this.want = 'crouch'; yield* this.stay(330); this.want = 'fall';
+      for (const from = this.now; this.now < from + 520;) { this.hop = (this.high ? 62 : 110) * Math.sin(Math.PI * bound((this.now - from) / 520, 0, 1)); yield; }
+      this.hop = 0; this.hear('thump'); this.want = 'stand'; yield* this.stay(180);
+    }
+    if (what === 'sit') { yield* this.turn(YOU); this.want = 'sit'; yield* this.stay(5000); }
+    if (what === 'stretch') { yield* this.turn(RIGHT); this.want = 'stretch'; this.shut = true; yield* this.stay(2600); }
+    if (what === 'run') { const [a, b] = this.high ? [AD.from, AD.to] : [70, 520]; for (let i = 0; i < 4 && !this.scared; i++) yield* this.go(i % 2 ? a : b, this.high ? 260 : 340); }
+    if (what === 'wash') yield* this.wash();
+    if (what === 'yawn') { yield* this.turn(YOU); this.want = 'sit'; yield* this.stay(400); this.shut = true; yield* this.stay(1500, () => { this.jaw = near(this.jaw, 1.2, 0.15); }); this.jaw = 0; }
+    if (what === 'hunt') { if (this.high) yield* this.leap(430, 0, false); yield* this.hunt(); }
+    if (what === 'spin') { this.want = 'stand'; for (const from = this.now; this.now < from + 1500 && !this.scared;) { this.yaw += 11 * this.step; this.face = this.yaw; yield; } this.yaw = this.yaw % (2 * Math.PI); this.face = YOU; }
+    if (what === 'wave') { yield* this.turn(YOU); this.want = 'sit'; yield* this.stay(350); yield* this.stay(2600, () => { this.paw = [15 + 4 * Math.sin(this.now / 95), 27 + 2 * Math.cos(this.now / 95)]; }); this.paw = null; }
+    if (what === 'dance') { this.want = 'stand'; for (const from = this.now; this.now < from + 4200 && !this.scared;) { const beat = (this.now - from) / 210; this.hop = 16 * Math.abs(Math.sin(beat * Math.PI / 2)); this.tilt = 0.4 * Math.sin(beat * Math.PI / 2); this.face = YOU + 0.75 * Math.sign(Math.sin(beat * Math.PI / 4)); this.paw = Math.sin(beat * Math.PI / 4) > 0 ? [13, 18] : null; yield; } this.hop = 0; this.tilt = 0; this.paw = null; this.face = YOU; }
+    if (what === 'up' && !this.high) yield* this.leap(700, AD.y, true);
+    if (what === 'down' && this.high) yield* this.leap(430, 0, false);
+    if (what === 'sleep') { yield* this.turn(0.75); this.shut = true; this.want = 'sleep'; yield* this.stay(8000); }
+    this.shut = false; this.want = 'stand'; yield* this.stay(250); this.busy = false;
+  }
+
   *mind() {
     yield;
     for (;;) {
-      if (this.scared) { yield* this.flee(); continue; }
+      if (this.scared) { this.busy = false; this.asked = []; yield* this.flee(); continue; }
+      if (this.asked.length) { yield* this.obey(this.asked.shift()); continue; }
+      if (this.curious) { yield* this.marvel(); continue; }
       const wish = Math.random();
       if (this.high) {
         if (this.calm && !this.crowded && wish < 0.4) { this.want = 'stand'; yield* this.go(AD.from, 60); yield* this.leap(R(380, 500), 0, false); }
@@ -106,8 +149,10 @@ export class Pet {
   hears(event) { if (event.type === 'save' || event.key === 'Enter') this.flick = [this.now + 90, this.now + 90]; }
 
   // ---------- Her body follows what she wants ----------
-  draw(ctx, pc, now, cursor, scared) {
+  draw(ctx, pc, now, cursor, scared, curious = null) {
     Object.assign(this, { pc, now, cursor: cursor ?? [300, 300], step: Math.min(60, now - (this.last || now)) / 1000, last: now });
+    if (!!curious !== !!this.curious && curious && !this.away && !this.flying && !this.busy && !scared) { this.life = this.mind(); this.pace = 0; this.wiggle = 0; }
+    this.curious = curious;
     if (scared && !this.scared) this.life = this.mind();                  // she drops whatever she was doing
     if (scared && this.flying) { this.flying = false; }
     this.scared = scared; this.life.next();

@@ -13,7 +13,7 @@ float dust(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
 vec3 at(vec2 p) { return texture2D(picture, p).rgb; }
 void main() {
   vec2 c = uv * 2. - 1.;
-  c *= 1. + .035 * c.yx * c.yx;                                  // the bulge: edges bow outwards
+  c *= 1. + .05 * c.yx * c.yx;                                   // the bulge: edges bow outwards
   vec2 p = c * .5 + .5;
   vec2 edge = smoothstep(vec2(0.), vec2(.006), p) * smoothstep(vec2(0.), vec2(.006), 1. - p);
   // An old tube never holds the picture quite still...
@@ -28,7 +28,13 @@ void main() {
   vec3 sharp = vec3(at(p + vec2(split, 0.)).r, at(p).g, at(p - vec2(split, 0.)).b);   // colours never line up perfectly
   vec3 glow = at(p + d * vec2(3., 1.)) + at(p + d * vec2(-3., -1.)) + at(p + d * vec2(1., -4.)) + at(p + d * vec2(-1., 4.))
             + at(p + d * vec2(7., 0.)) + at(p + d * vec2(-7., 0.)) + at(p + d * vec2(0., 8.)) + at(p + d * vec2(0., -8.));
-  vec3 colour = sharp + glow * .045;
+  // Light spreads inside the thick glass: a wide, soft halo around everything bright.
+  // Twelve looks around, on a spiral that is turned differently at every dot, so no edge is ever seen twice.
+  vec3 halo = vec3(0.); float turn = 6.2832 * dust(gl_FragCoord.xy);
+  for (int i = 0; i < 12; i++) { float n = float(i) + .5; halo += at(p + d * (5. + 3.6 * n) * vec2(cos(turn + n * 2.4), sin(turn + n * 2.4))) * (1. - n / 14.); }
+  vec3 colour = sharp + (glow * .05 + halo * .045) * (1. - .85 * sharp);                 // what is bright already stays as it is
+  // A tube that is on is never black: the phosphor shimmers faintly blue, strongest in the middle.
+  colour += vec3(.034, .052, .088) * (1.12 - .5 * dot(c, c)) * (.88 + .24 * dust(floor(p * size / 2.) + floor(time * 15.)));
   // Inside the webcam's hole the glass is see-through (alpha 0) and only a cheap camera's faults are drawn:
   // a green cast, coarse grain, blocky patches, a slow dark bar and short bursts of static.
   float solid = 1.;
@@ -62,12 +68,24 @@ void main() {
     float bar = 1. - .16 * smoothstep(.13, 0., abs(fract(-time / 7.) * 1.4 - .2 - q.y)), shade = bar * mix(.5, 1., rim.x * rim.y);
     colour *= shade; solid = 1. - (1. - solid) * shade;
   }
-  float light = .90 + .10 * sin(p.y * size.y * 2.0944);              // one scan line every 3 pixels
+  // The beam draws one line every 4 pixels. Bright lines swell and close the gaps, dark ones leave them open.
+  float bright = clamp(dot(colour, vec3(.3, .59, .11)), 0., 1.), gap = mix(.30, .12, bright);
+  float light = 1. - gap * (.5 - .5 * sin(p.y * size.y * 1.5708));
+  colour *= .97 + .06 * vec3(cos(p.x * size.x * 2.0944), cos(p.x * size.x * 2.0944 - 2.0944), cos(p.x * size.x * 2.0944 + 2.0944));   // stripes of red, green and blue phosphor
+  light *= 1. + .09 * smoothstep(.16, 0., abs(fract(p.y + time * .11) - .5));      // the beam's fresh band rolls slowly down
   light *= 1. - .30 * dot(c * c, c * c);                        // darker corners
   light *= .985 + .015 * sin(time * 9.);                        // the hum of the tube, barely there
   colour *= light * edge.x * edge.y;                             // what dims the picture dims the camera behind it too
   solid = 1. - (1. - solid) * light * edge.x * edge.y;
-  colour += vec3(.02, .025, .04) * smoothstep(1.3, .2, length(c - vec2(-.55, .75)));   // room light on the glass
+  // The glass in front does not move with the picture. It mirrors the room: a soft window on the left, a lamp's warm
+  // edge on the right, and a thin shine where the glass curves away under the frame.
+  vec2 g = uv * 2. - 1.; float lean = g.x + g.y * .22;
+  float pane = smoothstep(-.93, -.84, lean) * smoothstep(-.18, -.30, lean) * smoothstep(.02, .30, g.y) * smoothstep(.95, .86, g.y);
+  pane *= 1. - .75 * smoothstep(.022, .008, abs(lean + .56));
+  colour += vec3(.085, .105, .145) * pane * (.45 + .55 * smoothstep(0., .9, g.y));
+  colour += vec3(.02, .025, .04) * smoothstep(1.3, .2, length(g - vec2(-.55, .75)));
+  float rim = max(abs(g.x), abs(g.y)), shine = smoothstep(.945, .972, rim) * smoothstep(1., .978, rim);
+  colour += shine * (vec3(.12, .17, .32) * smoothstep(.6, -1., g.x) + vec3(.28, .18, .09) * smoothstep(-.4, 1., g.x)) * (.55 + .45 * g.y);
   colour += .10 * glitch.y * strip * rand(p.x * 300. + floor(p.y * 250.) * 7. + floor(time * 24.));   // snow in the torn strip
   gl_FragColor = vec4(colour, solid);
 }`;

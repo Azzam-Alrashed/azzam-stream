@@ -25,6 +25,8 @@
   #glass canvas { display: block; width: 100%; height: 100%; }
   #light { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; mix-blend-mode: color-dodge; }
   #desk { position: absolute; left: 0; top: 1690px; }
+  /* Stuck on the glass, below the first DOS prompt and the webcam. */
+  #notes { position: absolute; left: 0; top: 670px; }
   #stage { position: absolute; left: 0; top: 0; }
   #room { position: absolute; inset: 0; width: 1080px; height: 1920px; isolation: isolate; }
 </style>
@@ -40,6 +42,7 @@
 <canvas id="keys" width="1080" height="330"></canvas>
 <canvas id="light" width="135" height="240"></canvas>
 <div id="glass"></div>
+<canvas id="notes" width="1080" height="410"></canvas>
 <canvas id="stage" width="1080" height="1920"></canvas>
 </div>
 <script type="module" src="js/main.js"></script>

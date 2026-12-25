@@ -80,8 +80,8 @@ export async function* live({ id, prompt: first }, { typos, fresh, speed, editor
   }
 
   // Something happens on the desk. After the fire the PC starts again.
-  async function* happen({ scene: name, say = '' }) {
-    yield step(scene(name, say), 600);
+  async function* happen({ scene: name, say = '', label = '' }) {
+    yield step(scene(name, say, false, label), 600);
     if (name === 'fire') { editing = null; yield step(restart(prompt, 'YASIN BIOS 1.0', 'Memory test ... OK', 'Coffee detected ... OK', ''), DARK * speed); }
     yield step({ type: 'goal', before: 0, text: 0, total: 0, ready: 0 }, (LENGTH[name] - (name === 'fire' ? DARK : 0)) * speed);
   }
@@ -110,9 +110,13 @@ export async function* live({ id, prompt: first }, { typos, fresh, speed, editor
 
   // The real terminal: shows it until it is closed. Keys are pressed as they were typed.
   async function* real({ terminal: name }) {
-    let pressed = null;
+    let pressed = null, look = performance.now() + 3000;
     for (let n = 0; ;) {
       let now;
+      if (performance.now() > look) {                                     // a new session may begin while the terminal is still open
+        look = performance.now() + 3000;
+        try { if ((await (await fetch('project', { cache: 'no-cache' })).json()).id !== id) return; } catch {}
+      }
       try { now = await (await fetch(`terminal/${n}`, { cache: 'no-cache' })).json(); } catch { await new Promise(next => setTimeout(next, 1000)); continue; }
       if (now.name !== name || !now.open) break;
       if (now.n === n) continue;                                          // nothing new for a while

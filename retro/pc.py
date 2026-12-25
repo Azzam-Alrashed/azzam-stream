@@ -7,7 +7,7 @@
 
 Then open http://127.0.0.1:8770/stream.html (the link never changes, whatever the project is).
 
-The code is read from its own folder and never copied here. In a git repo only the last commit is used. Files that
+The code is read from its own folder and never copied here. In a git repo only committed files are used. Files that
 look like secrets, are not text or are very large are left out, and the list is printed at the start.
 
 Settings are optional: { "title", "prompt", "first": [files or folders to type first],
@@ -27,11 +27,11 @@ by a web page.
 { "file", "line": how the last written line starts, "run": [commands], "show": "top" or "bottom", "right", "wrong" }.
 With "right" and "wrong" the PC first writes the wrong text in that line, sees what really happens, and corrects it.
 """
-import argparse, fnmatch, json, os, pathlib, shutil, signal, subprocess, sys, tempfile, threading, time
+import argparse, fnmatch, json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, threading, time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = pathlib.Path(__file__).resolve().parent
-SECRET = ['.env*', '*.pem', '*.key', '*.p12', '*.pfx', 'id_rsa*', 'id_ed25519*', '*secret*', '*credential*', '.npmrc', '.netrc', '.pypirc', '.vault-token', 'phone.txt']
+SECRET = ['.env*', '*.pem', '*.key', '*.p12', '*.pfx', 'id_rsa*', 'id_ed25519*', '*secret*', '*credential*', '.npmrc', '.netrc', 'phone.txt']
 SKIP = ['*.lock', 'package-lock.json', 'pnpm-lock.yaml', '*.min.js', '*.min.css', '*.map', '*.svg']   # nobody types these
 MAX_BYTES = 300_000
 RUN_SECONDS, RUN_LINES = 10, 40
@@ -50,20 +50,12 @@ def fetch(source):
     return folder
 
 
-def committed(folder, room):
-    """In a git repo: a copy of the last commit, so nothing you have not committed can reach viewers. Otherwise the folder itself."""
-    if subprocess.run(['git', '-C', str(folder), 'rev-parse', '--is-inside-work-tree'], capture_output=True).stdout.strip() != b'true':
-        return folder
-    copy = subprocess.run(['git', '-C', str(folder), 'archive', '--format=tar', 'HEAD', '.'], capture_output=True)
-    if copy.returncode:
-        sys.exit('this git repo has nothing committed in that folder. Commit first: only committed files are shown')
-    subprocess.run(['tar', '-x', '-C', room], input=copy.stdout, check=True)
-    return pathlib.Path(room)
-
-
-def names(folder, all_files):
+def names(folder):
+    git = subprocess.run(['git', '-C', str(folder), 'ls-files', '-z'], capture_output=True)
+    if git.returncode == 0 and git.stdout:
+        return [p for p in git.stdout.decode().split('\0') if p]
     return [str(p.relative_to(folder)) for p in folder.rglob('*')
-            if p.is_file() and (all_files or not any(part.startswith('.') or part == 'node_modules' for part in p.relative_to(folder).parts))]
+            if p.is_file() and not any(part.startswith('.') or part == 'node_modules' for part in p.relative_to(folder).parts)]
 
 
 def read(folder, name):
@@ -179,21 +171,60 @@ def built_site(folder, site):
 
 def load(folder, settings, programs=None, looks=()):
     files, texts = [], []
-    with tempfile.TemporaryDirectory() as room:
-        source = committed(folder, room)
-        for name in sorted(names(source, source != folder), key=typing_order(settings.get('first', []))):
-            text, problem = read(source, name)
-            if problem:
-                print(f'  left out: {name} ({problem})')
-                continue
-            files.append({'path': name, 'text': f'project/{len(texts)}', 'chars': len(text.encode('utf-16-le')) // 2})   # counted as JavaScript does
-            texts.append(text.encode())
+    for name in sorted(set(names(folder)), key=typing_order(settings.get('first', []))):
+        text, problem = read(folder, name)
+        if problem:
+            print(f'  left out: {name} ({problem})')
+            continue
+        files.append({'path': name, 'text': f'project/{len(texts)}', 'chars': len(text.encode('utf-16-le')) // 2})   # counted as JavaScript does
+        texts.append(text.encode())
     if not files:
         sys.exit('there is nothing to type in that folder')
     name = folder.name.split('_')[-1]
     project = {'id': str(folder), 'title': settings.get('title', name), 'scenes': settings.get('scenes', []), 'files': files, 'programs': programs, 'looks': looks,
                'prompt': settings.get('prompt', f'C:\\{name.upper()[:8]}>')}
     return json.dumps(project, ensure_ascii=False).encode(), texts
+
+
+ORDERS = {word: order for order, words in {
+    'open': 'open افتح', 'next': 'next التالي', 'back': 'prev back رجوع', 'close': 'close اقفل', 'page': 'page صفحة', 'jump': 'jump نط', 'sit': 'sit اجلس', 'sleep': 'sleep نام', 'stretch': 'stretch تمدد',
+    'run': 'run اركض', 'wash': 'wash اغسل', 'yawn': 'yawn تثاوب', 'hunt': 'hunt اصطد', 'spin': 'spin دور', 'wave': 'wave سلم', 'dance': 'dance ارقص', 'up': 'up فوق', 'down': 'down تحت'}.items() for word in words.split()}
+
+
+def chat_orders(file):
+    """The orders in the chat (chat/reader.js keeps its last messages): "!jump", "!page 40" and so on, and nothing else of what people write."""
+    try:
+        messages, orders = json.loads(file.read_text('utf-8')), []
+        for message in messages:
+            found = re.fullmatch(r'[!！]+\s*([^\W\d]+)\s*(\d{1,3})?', message['text'].strip().lower())
+            order = ORDERS.get(found[1]) if found else None
+            if order and (order == 'page') == bool(found[2]):                        # only "page" has a number, and it needs one
+                orders.append([int(message['id']), order] + ([int(found[2])] if found[2] else []))
+        return {'newest': messages[-1]['id'] if messages else 0, 'orders': orders}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):                # half written, or there is no reader
+        return None
+
+
+class Mirror:
+    """A small picture of this computer's screen for the webcam's window: 248 pixels wide, so no text on it can be read. Taken only when asked for, at most every 1.5 seconds."""
+    lock, when, picture = threading.Lock(), 0, None
+
+    def now(self):
+        if (pathlib.Path.home() / '.cache/retro-pc/screen-off').exists():           # something private is on the screen: the window stays black
+            return None
+        with self.lock:
+            if time.time() - self.when > 1.5:
+                self.picture = None
+                with tempfile.TemporaryDirectory() as folder:
+                    file = f'{folder}/screen.jpg'
+                    try:
+                        subprocess.run(['/usr/sbin/screencapture', '-x', '-m', '-t', 'jpg', file], check=True, timeout=6, capture_output=True)
+                        subprocess.run(['/usr/bin/sips', '--resampleWidth', '248', file], check=True, timeout=6, capture_output=True)
+                        self.picture = pathlib.Path(file).read_bytes()
+                    except (OSError, subprocess.SubprocessError):                     # not allowed, or the screen is off
+                        pass
+                self.when = time.time()
+            return self.picture
 
 
 class Released:
@@ -217,6 +248,9 @@ class Handler(SimpleHTTPRequestHandler):
     """The theme's own files, plus /project (the list), /project/<number> (one file), /run/<number> (run a program), /site (the page for the web browser) and /version and /release (for auto-reload)."""
     project, texts, programs, site, live, page, running = b'', [], None, None, None, '/stream.html', threading.Lock()
     released = None
+    chat = HERE.parent / 'chat.json'
+    seen = [0, '']
+    mirror = Mirror()
 
     def __init__(self, *args):
         super().__init__(*args, directory=str(self.released.folder if self.released else HERE))
@@ -258,6 +292,15 @@ class Handler(SimpleHTTPRequestHandler):
         if path == '/phone':                 # for the advert; the file is not in git
             file = HERE.parent / 'phone.txt'
             return self.reply(file.read_bytes() if file.is_file() else b'', 'text/plain')
+        if path == '/chat':
+            Handler.seen = [time.time(), self.headers.get('User-Agent', '')]
+            orders = chat_orders(self.chat)
+            return self.reply(json.dumps(orders).encode(), 'application/json') if orders else self.send_error(404)
+        if path == '/seen':                  # is a page with the present code open? seconds since it last asked, and which program it is in
+            return self.reply(json.dumps([round(time.time() - self.seen[0], 1), self.seen[1], round(time.time() - self.mirror.when, 1)]).encode(), 'application/json')
+        if path == '/screen':
+            picture = self.mirror.now()
+            return self.reply(picture, 'image/jpeg') if picture else self.send_error(503)
         if path == '/site':
             return self.reply(json.dumps(self.site, ensure_ascii=False).encode(), 'application/json') if self.site else self.send_error(404)
         if path == '/version':
@@ -272,7 +315,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         """/again: runs the last film's own command once more. The command comes from live.py's file, never from the page."""
-        if self.headers.get('Host', '').split(':')[0] not in ('127.0.0.1', 'localhost') or self.headers.get('Origin', 'http://' + self.headers['Host']) != 'http://' + self.headers['Host']:   # only this page itself
+        if self.headers.get('Host', '').split(':')[0] not in ('127.0.0.1', 'localhost') or self.headers.get('Origin', '').split(':')[1:2] not in ([], ['//127.0.0.1'], ['//localhost']):
             return self.send_error(403)
         last = json.loads(self.live.read_bytes())['steps'][-1:] if self.live and self.path == '/again' else []
         if not last or 'again' not in last[0]:
@@ -307,7 +350,9 @@ def main():
     ap.add_argument('--settings', type=pathlib.Path, help='optional JSON file, see above')
     ap.add_argument('--machine', choices=('pc', 'mac'), default='pc', help='the 90s PC, or a MacBook Pro')
     ap.add_argument('--port', type=int, default=8770)
+    ap.add_argument('--chat', type=pathlib.Path, default=Handler.chat, help='the messages kept by chat/reader.js')
     args = ap.parse_args()
+    Handler.chat = args.chat
     Handler.page = '/mac.html' if args.machine == 'mac' else '/stream.html'
     if args.stable:
         Handler.released = Released(pathlib.Path(tempfile.mkdtemp(prefix='retro-released-')))
@@ -315,9 +360,6 @@ def main():
     if args.live:
         import live
         Handler.live, Handler.programs = live.STEPS, Programs(HERE, None, HERE)
-        if not live.STEPS.exists():                                                  # the first time, before any "live.py new"
-            live.STEPS.parent.mkdir(parents=True, exist_ok=True)
-            live.STEPS.write_text(json.dumps({'live': True, 'id': f'live-{time.time():.0f}', 'title': '', 'prompt': 'C:\\>', 'steps': []}), 'utf-8')
         print(f'live: waiting for live.py. Open http://127.0.0.1:{args.port}/stream.html', flush=True)
         return ThreadingHTTPServer(('127.0.0.1', args.port), Handler).serve_forever()
     if not args.source:

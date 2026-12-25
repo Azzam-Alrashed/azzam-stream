@@ -5,8 +5,7 @@ const OFFER = { title: 'معسكر البرمجة', off: 50, who: 'للطلاب'
 const TURN = 7000;                                                     // ms for each of the two pages
 const FONT = '"Geeza Pro", sans-serif', DIGITS = 'Impact, sans-serif';
 let phone = '';
-export const loadPhone = () =>                                         // says whether there is one
-   fetch('phone').then(r => (r.ok ? r.text() : '')).then(text => { phone = text.trim().replace(/^(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3'); }).catch(() => {}).then(() => phone !== '');
+export const loadPhone = () => fetch('phone').then(r => (r.ok ? r.text() : '')).then(text => { phone = text.trim().replace(/^(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3'); }).catch(() => {});
 
 export function drawAd(ctx, now) {
   const { x, y, w, h } = WINDOW, middle = x + w / 2;

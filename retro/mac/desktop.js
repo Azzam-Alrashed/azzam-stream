@@ -2,7 +2,6 @@
 import { highlight, languageOf } from '../js/highlight.js';
 import { pageOf } from '../js/browser.js';
 import { drawFilm } from '../js/film.js';
-import { drawTerminal } from '../js/terminal.js';
 import { CAMERA } from '../js/webcam.js';
 
 export const BOOT = 4200;                                              // ms from black to the desktop
@@ -30,10 +29,9 @@ export class Desktop {
     else {
       this.steady = now % 1060 < 530 || now - this.typedAt < 400;
       this.box(0, 0, W, H, this.wall);
-      const app = { shell: 'Terminal', terminal: 'Terminal', film: 'Yasin', browser: 'Safari' }[mac.mode] ?? 'Code';
+      const app = { shell: 'Terminal', film: 'Yasin', browser: 'Safari' }[mac.mode] ?? 'Code';
       this.menu(app);
       if (mac.mode === 'shell') this.shell(mac);
-      else if (mac.mode === 'terminal') this.terminal(mac);
       else if (mac.mode === 'film') this.film(mac, now);
       else if (mac.mode === 'browser') this.browser(mac, now);
       else if (mac.mode === 'files') this.files(mac);
@@ -180,15 +178,6 @@ export class Desktop {
     });
     this.page(lines, TOP);
     this.status('zsh');
-  }
-
-  // The real terminal, drawn as on the PC (882 wide, its last row at 740) and made to fit this window.
-  terminal(mac) {
-    const { ctx } = this, small = 0.87, { x, y, w, h } = WINDOW;
-    this.window('Terminal', '#050505');
-    ctx.save(); ctx.beginPath(); ctx.rect(x, y + TITLE, w, h - TITLE - 12); ctx.clip();
-    ctx.translate((W - 882 * small) / 2, y + h - 10 - 744 * small); ctx.scale(small, small);
-    drawTerminal(ctx, mac.terminal, this.steady); ctx.restore();
   }
 
   film(mac, now) {

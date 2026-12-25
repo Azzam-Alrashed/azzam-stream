@@ -22,7 +22,7 @@ const isolate = text => (ARABIC.test(text) ? '\u2068' + text + '\u2069' : text);
 export class Screen {
   constructor() {
     this.canvas = Object.assign(document.createElement('canvas'), { width: WIDTH * FINE, height: HEIGHT * FINE });
-    this.ctx = this.canvas.getContext('2d', { alpha: false }); this.ctx.scale(FINE, FINE);
+    this.ctx = this.canvas.getContext('2d', { alpha: false });
     this.layouts = [];              // finished lines of the open file, already coloured and wrapped
     this.clear = null;              // the corner covered by the webcam or the advert, see keepClear
     this.typedAt = 0;               // time of the last key, set by main.js
@@ -30,6 +30,7 @@ export class Screen {
 
   draw(pc, now) {
     const { ctx } = this;
+    ctx.setTransform(FINE, 0, 0, FINE, 0, 0);                            // every time: the browser may reset the canvas during a long stream
     ctx.font = FONT; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.direction = 'ltr';
     this.cursor = now % 1060 < 530 || now - this.typedAt < 400;          // steady while typing, blinking at rest
     if (pc.mode === 'shell') this.drawShell(pc); else if (pc.mode === 'files') this.drawFiles(pc, now);
