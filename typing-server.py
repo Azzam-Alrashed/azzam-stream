@@ -1,7 +1,7 @@
 # Tells the ring page how long ago you last pressed a KEY (mouse movement is ignored).
 # macOS answers this through CoreGraphics; reading it needs no permission.
 import ctypes, ctypes.util
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 cg = ctypes.CDLL(ctypes.util.find_library('CoreGraphics'))
 since = cg.CGEventSourceSecondsSinceLastEventType
@@ -26,4 +26,5 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(body)
     def log_message(self, *a): pass
 
-HTTPServer(('127.0.0.1', 8766), H).serve_forever()
+# One thread per connection, so a stalled browser connection can't freeze the combo.
+ThreadingHTTPServer(('127.0.0.1', 8766), H).serve_forever()

@@ -6,10 +6,12 @@
 </style></head>
 <body>
 <!-- All overlays in one Link source: same-origin frames share one renderer process, which saves RAM.
-     Waves skips its top band and cuts a hole at the camera circle, so it can sit in front of the camera.
+     Waves fills the whole frame and cuts two holes, so it can sit in front of both: the camera circle
+     (hx,hy,hr) and the screen capture (sx,sy,sw,sh, corner radius sr). If you move the capture, update those numbers.
+     Tall phones crop about 108px off each side, so everything important stays between x=108 and x=972.
      Order = bottom to top. -->
-<iframe allowtransparency="true" allow="microphone" src="waves.html?w=1080&h=1920&top=150&bot=1250&notop=1&hx=878&hy=1490&hr=132&v=7"></iframe>
-<iframe allowtransparency="true" src="ticker.html?x=316&y=1600&r=215&w=1080&h=1920"></iframe>
-<iframe allowtransparency="true" allow="microphone" src="arabic-ring.html?x=878&y=1490&r=130&w=1080&h=1920"></iframe>
-<iframe allowtransparency="true" src="combo.html?w=1080&h=1920&x=878&y=1490&r=130"></iframe>
+<iframe allowtransparency="true" allow="microphone" src="waves.html?w=1080&h=1920&top=720&bot=1200&hx=791&hy=1460&hr=115&sx=106&sy=684&sw=795&sh=447&sr=28&calm=0.4&v=16"></iframe>
+<iframe allowtransparency="true" allow="microphone" src="arabic-ring.html?x=791&y=1460&r=113&w=1080&h=1920&norain&v=6"></iframe>
+<iframe allowtransparency="true" src="combo.html?w=1080&h=1920&top=720&bot=1200&sy=1240&m=110&x=791&y=1460&r=113&v=6"></iframe>
+<iframe allowtransparency="true" src="promo.html?x=106&y=236&w=795&h=420&student=50&pay=12&v=15"></iframe>
 </body></html>

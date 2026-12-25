@@ -32,6 +32,12 @@ const TOP = +p.get('top') || 150, BOT = +p.get('bot') || 1250;
 // notop = skip the top band; hx,hy,hr = cut a see-through hole (the camera circle).
 const NO_TOP = p.has('notop');
 const HOLE_X = +p.get('hx') || 0, HOLE_Y = +p.get('hy') || 0, HOLE_R = +p.get('hr') || 0;
+// sx,sy,sw,sh = the screen capture's box: waves fill the whole frame and leave this rectangle see-through.
+const SCR_X = +p.get('sx') || 0, SCR_Y = +p.get('sy') || 0, SCR_W = +p.get('sw') || 0, SCR_H = +p.get('sh') || 0;
+const SCR_R = +p.get('sr') || 0;           // sr = corner radius of that rectangle
+// calm: 1 = full energy (default), lower = calmer. Scales wave height, speed, brightness,
+// number of lines, and how strongly your voice, chat and gifts move them.
+const CALM = +p.get('calm') || 1;
 const canvas = document.getElementById('c');
 canvas.width = W; canvas.height = H;
 const ctx = canvas.getContext('2d');
@@ -64,11 +70,11 @@ function band(y0, y1, fadeAt, t) {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, y0, W, h);
 
-  const lines = Math.max(6, Math.round(h / 22));
+  const lines = Math.max(6, Math.round(h / 22 * (0.4 + 0.6 * CALM)));
   for (let i = 0; i < lines; i++) {
     const k = i / (lines - 1);                       // 0..1 down the band
     const base = y0 + k * h;
-    const amp = (10 + 28 * Math.sin(k * Math.PI)) * (1 + loud * 3.5 + surge * 4);   // biggest mid-band; voice and gifts make it taller
+    const amp = (10 + 28 * Math.sin(k * Math.PI)) * (1 + loud * 3.5 * CALM + surge * 4 * CALM) * CALM;   // biggest mid-band; voice and gifts make it taller
     ctx.beginPath();
     for (let x = 0; x <= W + 12; x += 12) {
       // three sine waves mixed together look organic instead of mechanical
@@ -76,15 +82,16 @@ function band(y0, y1, fadeAt, t) {
         + Math.sin(x * 0.006 + t * 0.0009 + i * 0.35) * amp
         + Math.sin(x * 0.013 - t * 0.0013 + i * 0.6) * amp * 0.45
         + Math.sin(x * 0.0025 + t * 0.0004) * amp * 0.8
-        - ripple(x) * Math.sin(k * Math.PI);           // chat ripples lift the lines
+        - ripple(x) * CALM * Math.sin(k * Math.PI);           // chat ripples lift the lines
       x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
     }
     const shimmer = 0.35 + 0.35 * Math.sin(t * 0.002 + i * 0.8);
-    ctx.strokeStyle = `rgba(255,255,255,${Math.min(1, 0.12 + shimmer * 0.5 + loud * 1.2 + surge)})`;
+    ctx.strokeStyle = `rgba(255,255,255,${Math.min(1, (0.12 + shimmer * 0.5 + loud * 1.2 * CALM + surge * CALM) * (0.3 + 0.7 * CALM))})`;
     ctx.lineWidth = i % 4 === 0 ? 2 : 1;
     ctx.stroke();
   }
 
+  if (!fadeAt) return ctx.restore();                 // full-frame waves have no edge to fade
   // Soft fade where the band meets the content, so there is no hard edge.
   const fade = 90;
   const g = fadeAt === 'top'
@@ -185,11 +192,29 @@ if (p.has('demo')) setInterval(() => onEvent({ type: ['chat', 'chat', 'like', 'j
 function frame(t) {
   now = t;
   listen();
-  phase += 16 * (1 + loud * 5) * FS;        // the waves' own clock runs faster while you talk
+  phase += 16 * (1 + loud * 5 * CALM) * CALM * FS;        // the waves' own clock runs faster while you talk
   ctx.clearRect(0, 0, W, H);
-  if (!NO_TOP) band(0, TOP, 'bottom', phase);
-  band(BOT, H, 'top', phase);
+  if (SCR_W) band(0, H, null, phase);       // one sheet of waves all around the screen capture
+  else {
+    if (!NO_TOP) band(0, TOP, 'bottom', phase);
+    band(BOT, H, 'top', phase);
+  }
   drawSea();
+  if (SCR_W) {                               // the screen capture shows through here, with a white frame
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(SCR_X, SCR_Y, SCR_W, SCR_H, SCR_R);
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    // White gradient that turns slowly (one lap every 16 seconds): two bright sides melt into two dim ones.
+    const spin = ctx.createConicGradient(t / 16000 * Math.PI * 2, SCR_X + SCR_W / 2, SCR_Y + SCR_H / 2);
+    [[0, 1], [0.25, 0.35], [0.5, 1], [0.75, 0.35], [1, 1]].forEach(([at, a]) =>
+      spin.addColorStop(at, `rgba(255,255,255,${a})`));
+    ctx.strokeStyle = spin; ctx.lineWidth = 6;
+    ctx.shadowColor = 'rgba(255,255,255,.45)'; ctx.shadowBlur = 12;   // steady soft glow
+    ctx.stroke();
+    ctx.restore();
+  }
   if (HOLE_R) {                              // see-through circle, so the camera shows when waves sit in front of it
     ctx.save();
     ctx.globalCompositeOperation = 'destination-out';

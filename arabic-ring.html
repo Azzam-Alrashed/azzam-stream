@@ -74,6 +74,8 @@ let loud = 0;          // smoothed overall volume, 0..1
 // Code rain: falling columns of code and Arabic letters on their own layer.
 // The layer fades a little each step, which leaves the trails. Add &norain to turn it off.
 const RAIN = !p.has('norain');
+// Optional: &clear0=660&clear1=1260 keeps the rain out of that band (the screen capture).
+const CLEAR0 = +p.get('clear0') || 0, CLEAR1 = +p.get('clear1') || 0;
 const rainCanvas = document.createElement('canvas');
 rainCanvas.width = W; rainCanvas.height = H;
 const rc = rainCanvas.getContext('2d');
@@ -126,6 +128,7 @@ function frame(t) {
     ctx.globalAlpha = 0.3 + typing * 0.6;    // soft when idle, strong while typing
     ctx.drawImage(rainCanvas, 0, 0);
     ctx.globalAlpha = 1;
+    if (CLEAR1 > CLEAR0) ctx.clearRect(0, CLEAR0, W, CLEAR1 - CLEAR0);
     // Cut a hole in the rain over the camera, so the rain falls behind your face.
     ctx.save();
     ctx.globalCompositeOperation = 'destination-out';

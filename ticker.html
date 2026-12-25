@@ -42,7 +42,7 @@ addEventListener('resize', fit); fit();
 // 1. The path: starts at the right edge of the outer ring, curves down to a lane near the bottom.
 const START_X = CX + R * 1.45, LANE_Y = H - 95;
 const VERTICAL = H > W;                       // tall frame: messages rise instead of sliding
-const COL_X = CX + R * 0.2, COL_W = W - COL_X - 40;
+const COL_X = CX + R * 0.2, COL_W = W - COL_X - (+p.get('m') || 40);   // m = right margin
 function pathY(x) { return LANE_Y + (CY - LANE_Y) * Math.exp(-(x - START_X) / 160); }
 
 // 2. Messages wait in a queue and leave the ring one at a time, with room between them.

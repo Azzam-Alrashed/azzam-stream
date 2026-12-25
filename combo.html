@@ -9,14 +9,14 @@ const p = new URLSearchParams(location.search);
 const W = +p.get('w') || 1080, H = +p.get('h') || 1920;
 const TOP = +p.get('top') || 150, BOT = +p.get('bot') || 1250;   // only draw in TikTok's covered areas
 const RX = +p.get('x') || 878, RY = +p.get('y') || 1430, RR = (+p.get('r') || 130) + 22;
+const M = +p.get('m') || 30;   // side margin: tall phones crop the frame's left and right edges, m=110 stays visible
 const cv = document.getElementById('c'); cv.width = W; cv.height = H;
 const x = cv.getContext('2d');
 
-const TIERS = [[0, '', ''], [60, 'خارق!', 'SUPER'], [90, 'مدمّر!', 'DEVASTATING'], [120, 'أسطوري!!', 'LEGENDARY']];
+const TIERS = [0, 60, 90, 120];   // WPM levels; reaching a new one gives a burst of sparks
 let keys = [], combo = 0, best = 0, score = 0, shown = 0, last = 0, freeze = 0, shake = 0, flash = 0, lastFlash = -1e9;
-let meter = 0, parts = [], nums = [], txt = null, tick = 0, wpm = 0, topW = 0, tier = 0, superT = 0;
+let meter = 0, parts = [], tick = 0, wpm = 0, topW = 0, tier = 0, superT = 0;
 
-const say = (a, b, big, d) => txt = { a, b, big, l: d || 1 };
 function spark(px, py, n, v, c) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = Math.random() * v; parts.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: 1, c: c[i % c.length] }); } }
 function bigFlash(v) { const n = performance.now(); if (n - lastFlash > 10000) { flash = v; lastFlash = n; } }   // max one big flash per 10 s
 
@@ -28,7 +28,6 @@ function hit() {
   const hx = 80 + Math.random() * (RX - RR - 160), hy = BOT + 400 + Math.random() * 260;   // bottom area, left of the ring
   freeze = Math.max(freeze, 1 + Math.floor(wpm / 50)); shake = Math.max(shake, 3 + wpm / 25);
   spark(hx, hy, 6 + wpm / 10, 5 + wpm / 15, wpm >= 90 ? ['#ffd23f', '#fff', '#3ff0ff'] : ['#fff', '#ffd23f']);
-  nums.push({ x: hx, y: hy, v: dmg, c: wpm >= 120 ? '#3ff0ff' : wpm >= 60 ? '#ffd23f' : '#fff', l: 1, sz: 34 + Math.min(30, wpm / 4) });
 }
 
 // Ask the helper for the total key count; every increase = that many hits.
@@ -71,7 +70,10 @@ function drawStats() {
   x.save(); x.font = '32px "Geeza Pro", sans-serif'; x.textBaseline = 'middle';
   const h = 58, gap = 14, pad = 22, iw = 40;
   const widths = chips.map(c => x.measureText(c[1]).width + pad * 2 + iw);   // sized to content
-  let px = 34 + widths.reduce((a, w) => a + w + gap, -gap);
+  const total = widths.reduce((a, w) => a + w + gap, -gap);
+  const fit = Math.min(1, (W - 2 * M) / total);            // shrink the row if it is wider than the visible area
+  x.translate(M, SY); x.scale(fit, fit); x.translate(0, -SY);
+  let px = total;
   chips.forEach((c, i) => {
     const [kind, text, , col, val] = c;
     if (prevVal[kind] !== undefined && +val > +prevVal[kind]) popAt[kind] = now;   // number went up -> pop
@@ -103,20 +105,19 @@ function loop() {
   const span = keys.length > 1 ? Math.max(1500, Math.min(4000, now - keys[0])) : 4000;
   wpm += ((keys.length / 5) * (60000 / span) - wpm) * 0.08; if (now - last > 1500) wpm *= 0.95; topW = Math.max(topW, wpm);
 
-  const nt = TIERS.reduce((a, t, i) => wpm >= t[0] ? i : a, 0);
-  if (nt > tier) { tier = nt; say(TIERS[nt][1], TIERS[nt][2] + ' · ' + TIERS[nt][0] + ' WPM', false, 1.1); shake = 18; spark(W * 0.38, BOT + 330, 90, 16, ['#ffd23f', '#3ff0ff', '#fff']); bigFlash(0.35); }
-  else if (nt < tier && wpm < TIERS[tier][0] - 10) tier = nt;
+  const nt = TIERS.reduce((a, t, i) => wpm >= t ? i : a, 0);
+  if (nt > tier) { tier = nt; shake = 18; spark(W * 0.38, BOT + 330, 90, 16, ['#ffd23f', '#3ff0ff', '#fff']); bigFlash(0.35); }
+  else if (nt < tier && wpm < TIERS[tier] - 10) tier = nt;
 
   if (superT <= 0) {                                   // super charges only while holding 80+ WPM (~15 s)
     meter = wpm >= 80 ? Math.min(1, meter + 1 / (15 * 60)) : Math.max(0, meter - 0.002);
     if (meter >= 1) { meter = 0; superT = 1; const s = Math.round(3000 * (1 + wpm / 60)); score += s; shake = 40; bigFlash(0.8); freeze = 25;
-      spark(W * 0.38, BOT + 380, 300, 26, ['#ffd23f', '#3ff0ff', '#c04bff', '#fff']); spark(RX, RY, 120, 18, ['#ffd23f', '#3ff0ff']);
-      nums.push({ x: W * 0.38, y: BOT + 560, v: s, c: '#3ff0ff', l: 1.4, sz: 70 }); say('تمّ!', 'SUPER FINISH', true, 1.4); }
+      spark(W * 0.38, BOT + 380, 300, 26, ['#ffd23f', '#3ff0ff', '#c04bff', '#fff']); spark(RX, RY, 120, 18, ['#ffd23f', '#3ff0ff']); }
   } else superT = Math.max(0, superT - 0.006);
 
   if (freeze > 0) { freeze--; requestAnimationFrame(loop); return; }
   // Performance: when nothing is moving, redraw only 4 times a second (for the stats timer).
-  const idle = !parts.length && !nums.length && !txt && !flash && shake < 0.5 && !superT && !meter && now - last > 1500 && wpm < 1 && !Object.values(popAt).some(v => Date.now() - v < 1000);
+  const idle = !parts.length && !flash && shake < 0.5 && !superT && !meter && now - last > 1500 && wpm < 1 && !Object.values(popAt).some(v => Date.now() - v < 1000);
   if (idle && now - (window._lastDraw || 0) < 250) { requestAnimationFrame(loop); return; }
   window._lastDraw = now;   // hit-stop: visuals pause, keys still count
   x.clearRect(0, 0, W, H);
@@ -136,26 +137,15 @@ function loop() {
 
   parts.forEach(q => { q.x += q.vx; q.y += q.vy; q.vy += .25; q.l -= .022; x.globalAlpha = Math.max(0, q.l); x.fillStyle = q.c; x.fillRect(q.x, q.y, 6, 6); });
   parts = parts.filter(q => q.l > 0); if (parts.length > 900) parts.splice(0, parts.length - 900);
-  nums.forEach(n => { x.globalAlpha = Math.max(0, Math.min(1, n.l * 2)); x.font = 'italic bold ' + n.sz + 'px Impact, sans-serif'; outline(n.v, n.x, n.y, n.c, '#b0001e', 6); n.y -= 1.6; n.l -= .025; });
-  nums = nums.filter(n => n.l > 0); if (nums.length > 40) nums.splice(0, nums.length - 40); x.globalAlpha = 1;
+  x.globalAlpha = 1;
   x.restore();
 
   // Score, top WPM and best combo, top right just below TikTok's header.
   shown += (score - shown) * .15; x.textAlign = 'right'; x.font = 'italic bold 58px Impact, sans-serif';
-  outline(String(Math.round(shown)).padStart(7, '0'), W - 30, 78, '#ffd23f', '#b0001e', 7);
-  x.font = 'bold 24px Impact, sans-serif'; x.fillStyle = '#fff'; x.fillText('TOP ' + Math.round(topW) + ' WPM · BEST ' + best + ' HITS', W - 30, 110);
+  outline(String(Math.round(shown)).padStart(7, '0'), W - M, 78, '#ffd23f', '#b0001e', 7);
+  x.font = 'bold 24px Impact, sans-serif'; x.fillStyle = '#fff'; x.fillText('TOP ' + Math.round(topW) + ' WPM · BEST ' + best + ' HITS', W - M, 110);
 
-  // Hit counter slides in from the left.
-  if (combo > 1 && now - last < 1200) { x.save(); x.textAlign = 'left'; x.translate(30, BOT + 150); x.rotate(-.05);
-    x.font = 'italic bold 96px Impact, sans-serif'; outline(combo, 0, 0, '#ffd23f', '#b0001e', 9);
-    x.font = 'italic bold 40px Impact, sans-serif'; outline('HITS', 0, 44, '#fff', '#b0001e', 6); x.restore(); }
-  else if (now - last >= 1200) combo = 0;
-
-  // Big callouts.
-  if (txt) { const k = 1 - Math.min(1, txt.l), s = k < .1 ? 3 - k * 20 : 1; x.save(); x.textAlign = 'center'; x.translate(W * 0.38, txt.big ? BOT + 400 : BOT + 330); x.scale(s, s); x.globalAlpha = Math.min(1, txt.l * 2); x.rotate(-.04);
-    x.font = (txt.big ? 'bold 200px' : 'bold 100px') + ' "Geeza Pro", sans-serif'; outline(txt.a, 0, 0, '#ffd23f', '#b0001e', txt.big ? 16 : 10);
-    x.font = 'italic bold ' + (txt.big ? 60 : 38) + 'px Impact, sans-serif'; x.fillStyle = '#3ff0ff'; x.fillText(txt.b, 0, txt.big ? 80 : 50); x.restore();
-    txt.l -= .012; if (txt.l <= 0) txt = null; }
+  if (now - last >= 1200) combo = 0;
 
   if (flash > 0) { x.fillStyle = 'rgba(255,255,255,' + flash + ')'; x.fillRect(0, 0, W, H); flash *= .8; if (flash < .02) flash = 0; }
   x.restore();

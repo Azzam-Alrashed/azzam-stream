@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Phone Badge</title>
+<style>
+  /* Neon contact badge, top left. The number lives in phone.txt (git-ignored, so it never reaches the public repo).
+     URL: x,y = top-left corner on the 1080x1920 frame. y=240 keeps it below TikTok's own profile bar on phones.
+     Add &green for a dark test background. */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body.green { background: #111; }
+  #badge {
+    position: absolute; padding: 12px 26px 14px; border-radius: 22px; overflow: hidden;
+    background: radial-gradient(ellipse at center, rgba(10,0,30,.75), rgba(10,0,30,0) 75%);   /* soft shade, no edge, like the chat bubble */
+    animation: enter .9s cubic-bezier(.2,1.4,.4,1) both;
+  }
+  #number { direction: ltr; white-space: nowrap; font: bold 50px Menlo, monospace; color: #f2fdff;
+            text-shadow: 0 0 6px #00e5ff, 0 0 18px #00e5ffaa; }
+  /* A small wave runs through the digits every 4 s; they stay readable the whole time. */
+  #number span { display: inline-block; animation: wave 4s ease-in-out infinite; }
+  #number .gap { margin-left: 14px; }
+  /* Hand under the number, pointing up at it, with a small slow nudge. */
+  #hand { text-align: center; font-size: 44px; line-height: 52px; margin-top: 4px; animation: nudge 2.4s ease-in-out infinite; }
+  @keyframes nudge { 0%, 100% { transform: translateY(5px); } 50% { transform: none; } }
+  @keyframes enter { from { transform: translateX(-120%); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes wave { 0%, 16%, 100% { transform: none; } 8% { transform: translateY(-7px); color: #ff9bec; } }
+</style>
+</head>
+<body>
+<div id="badge" hidden><div id="number"></div><div id="hand">👆</div></div>
+<script>
+const p = new URLSearchParams(location.search);
+if (p.has('green')) document.body.classList.add('green');
+const badge = document.getElementById('badge');
+badge.style.left = (+p.get('x') || 40) + 'px';
+badge.style.top = (+p.get('y') || 240) + 'px';
+
+// No phone.txt (or an empty one) = no badge.
+fetch('phone.txt?' + Date.now()).then(r => r.ok ? r.text() : '').then(text => {
+  const digits = text.trim();
+  if (!digits) return;
+  [...digits].forEach((d, i) => {
+    const s = document.createElement('span');
+    s.textContent = d;
+    if (i === 3 || i === 6) s.className = 'gap';     // 05X XXX XXXX
+    s.style.animationDelay = i * 0.08 + 's';
+    document.getElementById('number').append(s);
+  });
+  badge.hidden = false;
+}).catch(() => {});
+</script>
+</body>
+</html>
