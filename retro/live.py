@@ -8,8 +8,12 @@
     python3 retro/live.py write game.py notes.txt < game.py      the same, and Notepad explains: one line of notes
                                                         for each line of code that is not empty
     python3 retro/live.py write game.py notes.txt --ready 20 < game.py      the first 20 lines are there already
-    python3 retro/live.py scene floppy "..."             something happens on the desk (js/stage.js): floppy, fire or book, and the headline meanwhile
+    python3 retro/live.py scene floppy "..."             something happens on the desk (js/stage.js): floppy, fire, book or cv, and the headline meanwhile
     python3 retro/live.py scene box "..." "name"          a software box with this name opens, and its disk goes into the drive
+    python3 retro/live.py scene book "..." hacking       which book: systems (Warford) or hacking (Erickson); it stays on the desk for the chat
+    python3 retro/live.py scene parcel "..." hacking     a first reveal: a parcel is cut open and gives out this book, which then opens;
+                                                        or another name: the picture retro/assets/parcel/name.png
+                                                        (new picture and pc.py --stable: first touch retro/.release)
     python3 retro/live.py cd folder                      only the PC's prompt changes
     python3 retro/live.py type "ls"                     types into the real terminal (terminal.py), and Enter
     python3 retro/live.py voice                          has every note read aloud (voice.py says how to install the voice)
@@ -29,6 +33,8 @@ import hashlib, json, os, pathlib, random, socket, subprocess, sys, time
 STEPS = pathlib.Path.home() / '.cache/retro-pc/live.json'
 VOICES = STEPS.parent / 'voice'                                                      # one sound file for each note, named after its text
 READER = pathlib.Path(__file__).with_name('voice.py')
+GIFTS = pathlib.Path(__file__).with_name('assets') / 'parcel'                         # pictures of what a parcel may give out
+BOOKS = ('systems', 'hacking')                                                       # the same names as in js/stage.js
 READER_PYTHON = STEPS.parent / 'tts/venv/bin/python'
 
 
@@ -111,7 +117,9 @@ def main():
         print('\n'.join(lines[:60]), f'\n[exit {code}, {len(lines)} lines]')
         show['steps'].append({'run': args[cut - 1], 'output': lines, 'frame': frame, 'look': look, 'note': options.get('--note', ''), 'voice': speak(options.get('--note')),
                               **({'again': {'command': args[cut + 1:], 'folder': os.getcwd()}} if options.get('--again') == 'yes' else {}), **({'cut': True} if '--pictures' in options else {})})
-    elif what == 'scene' and (len(args) == 2 and args[0] in ('floppy', 'fire', 'book') or len(args) == 3 and args[0] == 'box'):
+    elif what == 'scene' and (len(args) == 2 and args[0] in ('floppy', 'fire', 'book', 'cv') or len(args) == 3 and (args[0] == 'box' or args[0] == 'book' and args[2] in BOOKS or args[0] == 'parcel')):
+        if args[0] == 'parcel' and args[2] not in BOOKS and args[2] not in [file.stem for file in GIFTS.glob('*.png')]:
+            sys.exit(f'a parcel can hold {", ".join(BOOKS)}, or a picture: there is no {GIFTS / args[2]}.png')
         show['steps'].append({'scene': args[0], 'say': args[1], **({'label': args[2]} if args[2:] else {})})
     elif what == 'cd' and len(args) == 1:
         show['steps'].append({'run': f'cd {args[0]}', 'output': [], 'prompt': f'C:\\{args[0]}>' if args[0] != '..' else 'C:\\>'})

@@ -1,0 +1,1 @@
+`WebPlus_IBM_VGA_8x16.woff` is from [The Ultimate Oldschool PC Font Pack](https://int10h.org/oldschool-pc-fonts/) v2.2 by VileR, unchanged, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The full text is in `LICENSE-IBM-VGA.txt`.

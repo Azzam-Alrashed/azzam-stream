@@ -37,6 +37,7 @@ In the link, for example `stream.html?follow&speed=1.5&volume=0`. The full list 
 | `corner` | `both` = the advert with your webcam under it, `ad`, `camera` or `none` |
 | `lens` | which camera, by part of its name |
 | `programs` | minutes between small programs that are written and really run. 0 = none |
+| `book` | the book on the desk: `systems` or `hacking` |
 | `label` | text in the status bar. It tells viewers the typing is simulated |
 | `start` | begin at this file |
 | `fresh` | start over instead of continuing where it stopped |
@@ -57,6 +58,16 @@ The settings file says how: `"programs": { "folder", "build", "run", "type" }`. 
 ## Code live
 
 `python3 retro/pc.py --live` waits for `live.py`, which sends what you are really writing: the PC types each new piece, deletes what you changed, and shows the real output of what you run. `python3 retro/live.py` explains the commands. Only what you send is shown.
+
+## Unboxing
+
+`python3 retro/live.py scene parcel "new book" hacking` is a first reveal: a taped parcel lands on the desk, a knife cuts it open, and what is in it rises out and drops on the desk. A book (`systems` or `hacking`) then opens by itself.
+
+For anything else, put a see-through PNG in `assets/parcel/` and use its name: `assets/parcel/keyboard.png` is `scene parcel "..." keyboard`. No code is needed. Cut the picture close, because its lower edge stands on the desk. If `pc.py` runs with `--stable`, run `touch retro/.release` after adding a picture and let the page reload before you send the scene; until then the live page does not have it.
+
+## The CV
+
+`python3 retro/live.py scene cv "..."` drops a CV of two paper sheets on the desk. Each sheet is picked up, read from top to bottom and marked with a pen, and the last thing written is the verdict. It takes 41 seconds. Viewers can ask for it in the chat with `cv`, `resume` or `سيرة`: it plays when nothing else happens on the desk, and then not again for two minutes (`CV_REST` in `js/stage.js`). The words are in `js/cv-pages.js`: they are public, so no email address or phone number belongs there. What the pen writes, where and when, is in `marksOnFirst` and `marksOnSecond` in `js/cv.js`. If `pc.py` runs with `--stable`, run `touch retro/.release` once first.
 
 ## A project that makes a web page
 
@@ -82,7 +93,15 @@ One source sends small events ("this key was pressed", "this file opened"). The 
 | `js/keys.js`, `js/layout.js`, `assets/keys.json` | Press the keys in the photo |
 | `js/webcam.js` | The webcam window on the screen |
 | `js/browser.js` | The 90s web browser, for a project that makes a web page |
-| `js/room.js`, `js/sound.js` | Waves, floppy light, sounds |
+| `js/room.js`, `js/light.js` | The wall, the camera's grain, the floppy light, and the monitor's light on everything |
+| `js/fonts.js`, `assets/fonts/` | The letters of a DOS screen, by VileR (CC BY-SA 4.0) |
+| `js/sound.js` | Sounds |
+| `js/waves.js` | The white waves, now only behind the Mac |
+| `js/book.js`, `js/pages.js` | The book on the desk (Warford) and its notes |
+| `js/hacking.js`, `js/hacking-pages.js` | The other book (Erickson) and its notes |
+| `js/cv.js`, `js/cv-pages.js` | The CV on two sheets of paper, and its words |
+| `js/stage.js` | What happens on the desk: disk, box, book, parcel, CV, fire |
+| `js/parcel.js` | The parcel, whatever is in it |
 | `js/dev.js` | Reload the page after a change |
 
 ## Next: your own typing, live

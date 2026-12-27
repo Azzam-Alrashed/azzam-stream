@@ -2,7 +2,7 @@
 // decides how a Mac shows it. The 90s PC is stream.html and stays as it was.
 import { config } from '../js/config.js';
 import { PC } from '../js/pc.js';
-import { Room } from '../js/room.js';
+import { Waves } from '../js/waves.js';
 import { openPhoto, Camera } from '../js/webcam.js';
 import { script } from '../js/sources/script.js';
 import { Desktop, BOOT, CAM, PLACE } from './desktop.js';
@@ -11,9 +11,9 @@ import { MacSound } from './sound.js';
 
 const get = id => document.getElementById(id);
 const photo = get('mac'), mac = new PC(), camera = config.camera ? new Camera() : null;
-if (camera) { camera.open(config.lens); openPhoto(photo, { ...CAM, x: CAM.x + PLACE.x, y: CAM.y + PLACE.y }); }
+if (camera) { camera.open(config.lens); openPhoto([photo], { ...CAM, x: CAM.x + PLACE.x, y: CAM.y + PLACE.y }); }
 const desktop = new Desktop(get('display'), camera, config.label);
-const room = new Room(get('waves'), document.createElement('i'));
+const room = new Waves(get('waves'), document.createElement('i'));
 await photo.decode();
 const boxes = await (await fetch('assets/mac-keys.json')).json();
 const keys = new MacKeys(get('keys'), photo, boxes), sound = new MacSound(config.volume, boxes);

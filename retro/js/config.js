@@ -10,7 +10,8 @@ const defaults = {
   hook: '',              // the line at the top of the picture, with its progress bar. Empty = none. Was: 'نبرمج نظام تشغيل كامل بالعربي'
   fire: 6,               // minutes between the times the PC breaks down and burns, about. 0 = never by itself
   cat: true,             // the cat that lives on the screen (pet.js)
-  chat: true,            // viewers may give orders to the cat and the book in the TikTok chat (chat.js)
+  chat: true,            // viewers may give orders to the cat and the book, and ask for the CV, in the TikTok chat (chat.js)
+  book: 'systems',       // the book on the desk: 'systems' (Warford) or 'hacking' (Erickson). live.py can change it too
   film: 'screen',        // what the webcam's window shows: 'screen' (a small picture of this computer's screen) or 'camera' (you)
   lens: '',              // which camera, by a part of its name. Empty = the computer's first one
   programs: 10,          // minutes between small programs that are written and really run. 0 = none

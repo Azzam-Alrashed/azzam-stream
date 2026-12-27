@@ -1,8 +1,9 @@
 // Two paper notes stuck on the glass, under the DOS prompt: what the chat can order (chat.js), and a password nobody
-// should show on a live. They are drawn once; main.js hides them while there is something else to read on the screen.
-const HAND = '"Bradley Hand", "Noteworthy", "Marker Felt", cursive';
+// should show on a live. The first is in English and Arabic by turns; main.js draws them again every 20 seconds and hides them while there is something else to read on the screen.
+const HAND = '"Bradley Hand", "Noteworthy", "Marker Felt", "Farah", "Geeza Pro", cursive';
 const RED = '#a51c26', BLUE = '#1d3596', BLACK = '#26221f';
-const CHAT = [['CHAT, TRY THESE!', RED, 31], ['!open !next !prev !close', BLUE, 30], ['!page 40', BLUE, 30], ['!jump !run !spin !dance', BLACK, 30], ['!sit !sleep !yawn !wash', BLACK, 30], ['!wave !hunt !stretch !up !down', BLACK, 30]];
+const CHAT = [['CHAT, TRY THESE!', RED, 31], ['open · next · prev · close', BLUE, 30], ['page 40 · cv', BLUE, 30], ['jump · run · spin · dance', BLACK, 30], ['sit · sleep · yawn · wash', BLACK, 30], ['wave · hunt · stretch · up · down', BLACK, 30]];
+const ARABIC = [['جرّبوا في الشات!', RED, 34], ['افتح · التالي · رجوع · اقفل', BLUE, 31], ['صفحة ٤٠ · سيرة', BLUE, 31], ['نط · اركض · دور · ارقص', BLACK, 31], ['اجلس · نام · تثاوب · اغسل', BLACK, 31], ['سلم · اصطد · تمدد · فوق · تحت', BLACK, 31]];
 const SECRET = [['password:', BLACK, 28], ['meow1234', RED, 37], ["(don't show", BLACK, 25], ['on live!!)', BLACK, 25]];
 
 // The same "random" numbers every time, so a note looks the same after a reload.
@@ -13,6 +14,7 @@ function write(ctx, text, size, ink, middle, y, room, roll) {
   ctx.font = `bold ${size}px ${HAND}`; ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   const wide = ctx.measureText(text).width, tight = Math.min(1, room / wide), slope = (roll() - 0.5) * 0.02;
   ctx.save(); ctx.translate(middle, y); ctx.rotate(slope); ctx.scale(tight, 1);
+  if (/[\u0600-\u06ff]/.test(text)) { ctx.direction = 'rtl'; ctx.textAlign = 'center'; ctx.globalAlpha = 0.9; ctx.fillText(text, 0, 0); ctx.restore(); return; }      // its letters hold on to each other
   let x = -wide / 2;
   for (const letter of text) {
     ctx.save(); ctx.translate(x, (roll() - 0.5) * 2.6); ctx.rotate((roll() - 0.5) * 0.09); ctx.globalAlpha = 0.8 + 0.2 * roll();
@@ -63,8 +65,9 @@ function sticky(ctx, x, y, wide, tall, lean, curl, lines, seed) {
   ctx.restore();
 }
 
+let turn = 0;                                                            // each time it is drawn, the other language
 export function drawNotes(canvas) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d'); ctx.clearRect(0, 0, canvas.width, canvas.height);
-  sticky(ctx, 146, 16, 432, 262, -0.022, 34, CHAT, 4711); sticky(ctx, 668, 200, 206, 170, 0.045, 26, SECRET, 1995);
+  sticky(ctx, 146, 16, 432, 262, -0.022, 34, turn++ % 2 ? ARABIC : CHAT, 4711); sticky(ctx, 668, 200, 206, 170, 0.045, 26, SECRET, 1995);
 }

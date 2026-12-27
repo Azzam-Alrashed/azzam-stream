@@ -3,6 +3,7 @@
 import { pictureSounds, pictureFight } from './graphics.js';
 import { zombieEvent } from './zombies.js';
 import { doomEvent } from './doom.js';
+import { CV } from './cv.js';
 import { keyFor, shiftFor } from './layout.js';
 
 export class Sound {
@@ -67,7 +68,9 @@ export class Sound {
   book(name) {
     if (!this.on || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime + 0.005;
+    if (name === 'cv') this.scene('cv', t);
     if (name === 'reading') this.scene('book', t, false);
+    if (name === 'opens') this.opening(t - 3.3);                           // out of the parcel: the rest of the scene 'book'
     if (name === 'page') { this.tick(t + 0.1, 1, 'highpass', 2100, 0.3); this.tick(t + 1.35, 0.06, 'bandpass', 1300, 0.6); }
     if (name === 'close') { this.tick(t + 0.1, 0.9, 'bandpass', 520, 0.35); this.tick(t + 1.1, 0.2, 'lowpass', 160, 2.4); }
   }
@@ -94,9 +97,25 @@ export class Sound {
     if (name === 'book') {
       this.tick(t + 0.05, 0.5, 'bandpass', 500, 0.3); this.tick(t + 0.56, 0.34, 'lowpass', 105, 5); this.tick(t + 0.56, 0.12, 'lowpass', 320, 2.4); this.tick(t + 0.58, 0.05, 'bandpass', 1100, 1); this.tick(t + 0.92, 0.12, 'lowpass', 190, 1.1);      // it is heavy
       for (let i = 0; i < 5; i++) this.tick(t + 0.62 + i * 0.05, 0.03, 'bandpass', 2300 + i * 260, 0.35);                                                 // the keys rattle
-      this.tick(t + 1.5, 1.1, 'bandpass', 420, 0.18); this.tick(t + 3.9, 0.35, 'bandpass', 260, 0.7); this.tick(t + 5.15, 0.14, 'lowpass', 260, 1.8);         // it turns; the cover creaks and lies down
-      for (let i = 0; i < 7; i++) { this.tick(t + 5.3 + i * 0.36, 0.3, 'highpass', 2000 + i * 110, 0.3); this.tick(t + 5.6 + i * 0.36, 0.05, 'bandpass', 1300, 0.45); }      // each page sweeps over and lands
-      for (let i = 0; i < 4 && marker; i++) this.tick(t + 9.3 + i * 1.15, 0.7, 'bandpass', 3100, 0.22);                                                              // the marker
+      this.tick(t + 1.5, 1.1, 'bandpass', 420, 0.18); this.opening(t, marker);
+      return;
+    }
+    if (name === 'parcel') {
+      this.tick(t + 0.05, 0.55, 'bandpass', 520, 0.3); this.tick(t + 0.62, 0.3, 'lowpass', 130, 4.4); this.tick(t + 0.63, 0.08, 'bandpass', 700, 1.4); this.tick(t + 1.02, 0.12, 'lowpass', 200, 1.2);      // it falls and lands
+      for (let i = 0; i < 4; i++) this.tick(t + 2.2 + i * 0.07, 0.03, 'bandpass', 3000, 0.7);                                                                     // the knife comes out
+      for (let i = 0; i < 26; i++) this.tick(t + 2.6 + i * 0.05, 0.07, 'bandpass', 1700 + i * 55 + Math.random() * 300, 0.5);                                      // and goes through the tape
+      for (let i = 0; i < 5; i++) this.tick(t + 4.08 + i * 0.08, 0.05, 'bandpass', 500 + Math.random() * 500, 0.4 + i * 0.1);
+      this.tick(t + 4.5, 0.14, 'lowpass', 380, 3.4); this.tick(t + 4.5, 0.05, 'highpass', 1800, 1.3); this.tick(t + 4.56, 1.1, 'highpass', 3000, 0.3);              // it springs open
+      for (let i = 0; i < 34; i++) this.tick(t + 4.6 + Math.random() * 2.2, 0.03, 'highpass', 2600 + Math.random() * 3000, 0.2);                                  // paper
+      this.tick(t + 4.8, 1.4, 'bandpass', 800, 0.25); this.tick(t + 7, 0.9, 'bandpass', 300, 0.35); this.tick(t + 7.9, 0.3, 'bandpass', 600, 0.3);
+      this.tick(t + 8.26, 0.34, 'lowpass', 105, 4.6); this.tick(t + 8.27, 0.1, 'lowpass', 320, 2); this.tick(t + 8.28, 0.05, 'bandpass', 1100, 0.9);               // what was in it lands
+      return;
+    }
+    if (name === 'cv') {
+      const { LAND, UP, SWAP, BACK, LEAVE, looks } = CV.times, paper = (ms, loud = 0.3) => { this.tick(t + ms / 1000, 0.45, 'highpass', 2200, loud); this.tick(t + ms / 1000 + 0.12, 0.2, 'bandpass', 1400, loud); };
+      paper(200, 0.2); this.tick(t + LAND / 1000, 0.09, 'lowpass', 420, 1.2); paper(LAND, 0.35); this.tick(t + 1.6, 0.04, 'bandpass', 3600, 0.6);      // they land; the clip comes off
+      for (const ms of [UP[0], SWAP[0], SWAP[0] + 700, BACK[0], LEAVE[0]]) paper(ms); for (const ms of looks) paper(ms, 0.1);
+      for (const [from, ms] of CV.pen) for (let i = 0; i < ms; i += 85) this.tick(t + (from + i) / 1000, 0.07, 'bandpass', 2600 + Math.random() * 1200, 0.22);      // the pen
       return;
     }
     const at = (from, to, every, make) => { for (let s = from; s < to; s += every * (0.5 + Math.random())) make(t + s); };
@@ -109,6 +128,13 @@ export class Sound {
     at(15.6, 19.5, 0.12, s => this.tick(s, 0.4, 'highpass', 4200, 0.35 * (1 - (s - t - 15.6) / 4.2)));      // and the hot metal hisses
     this.tick(t + 16.6, 0.12, 'lowpass', 300, 2); this.tick(t + 20.3, 0.1, 'lowpass', 420, 1.8);              // the mug lands; the PC switches off and on
     this.tick(t + 20.7, 0.15, 'bandpass', 1000, 1.6);
+  }
+
+  // A book that stands on the desk turns and opens, its first pages go over, and the marker works. t: when its scene began.
+  opening(t, marker = true) {
+    this.tick(t + 3.9, 0.35, 'bandpass', 260, 0.7); this.tick(t + 5.15, 0.14, 'lowpass', 260, 1.8);         // it turns; the cover creaks and lies down
+    for (let i = 0; i < 7; i++) { this.tick(t + 5.3 + i * 0.36, 0.3, 'highpass', 2000 + i * 110, 0.3); this.tick(t + 5.6 + i * 0.36, 0.05, 'bandpass', 1300, 0.45); }      // each page sweeps over and lands
+    for (let i = 0; i < 4 && marker; i++) this.tick(t + 9.3 + i * 1.15, 0.7, 'bandpass', 3100, 0.22);                                                              // the marker
   }
 
   // The sounds a Yasin program may order: صوت نقرة and so on.

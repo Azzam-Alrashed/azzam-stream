@@ -6,6 +6,7 @@ import { Keys } from './keys.js';
 import { CRT } from './crt.js';
 import { Room } from './room.js';
 import { Sound } from './sound.js';
+import { loadFonts } from './fonts.js';
 import { openPhoto, Camera, WINDOW, HOLE, CAMERA, UNDER, UNDER_HOLE, UNDER_CAMERA } from './webcam.js';
 import { Mirror } from './mirror.js';
 import { Light } from './light.js';
@@ -26,14 +27,13 @@ const both = config.corner === 'both', hole = both ? UNDER_HOLE : HOLE, lowest =
 const filmed = both || config.corner === 'camera', camera = !filmed ? null : config.film === 'screen' ? new Mirror(hole) : new Camera(hole);
 if (config.film !== 'screen' && camera) {
   camera.open(config.lens);
-  openPhoto(document.getElementById('pc'), both ? UNDER_CAMERA : CAMERA);
+  openPhoto(document.querySelectorAll('#pc, #shade, #light, #lens, #film'), both ? UNDER_CAMERA : CAMERA);
 }
 screen.ad = both || config.corner === 'ad'; screen.small = both;
 if (screen.ad) loadPhone();
 if (config.corner !== 'none') screen.keepClear(WINDOW.x, lowest.y + lowest.h);
 screen.label = config.source === 'script' ? config.label : '';
 const crt = new CRT(glass, screen.canvas, config.glitch, camera ? hole : null, camera);
-const room = new Room(document.getElementById('waves'), document.getElementById('floppy'));
 
 const lamp = document.getElementById('light'), light = lamp && new Light(lamp);
 const front = document.getElementById('stage');            // only the PC's page has a desk where things happen
@@ -42,16 +42,17 @@ const stage = front && new Stage(front, document.getElementById('desk'), on => d
 const hook = config.hook && config.source === 'script' ? new Hook(document.getElementById('hook'), config.hook) : null;
 
 const photo = document.getElementById('pc');
-await photo.decode();
+await Promise.all([photo.decode(), loadFonts()]);
+const room = new Room(document.getElementById('wall'), document.getElementById('floppy'), photo, document.getElementById('film'));
 const boxes = await (await fetch('assets/keys.json')).json();
 const keys = new Keys(document.getElementById('keys'), photo, boxes);
 const sound = new Sound(config.volume, boxes);
 const pet = stage && config.cat && screen.ad ? new Pet(name => sound.cat(name)) : null;
 
 const paper = document.getElementById('notes');            // the notes on the glass, see notes.js
-if (stage) stage.heard = name => sound.book(name);
+if (stage) { stage.heard = name => sound.book(name); stage.choose(config.book); }
 if (config.chat && stage) {
-  listen((what, number) => { if (['open', 'next', 'back', 'close', 'page'].includes(what)) stage.order(what, performance.now(), number); else pet?.order(what); });
+  listen((what, number) => { if (what === 'cv') stage.showCV(performance.now()); else if (['open', 'next', 'back', 'close', 'page'].includes(what)) stage.order(what, performance.now(), number); else pet?.order(what); });
 }
 
 // ---------- Events in ----------
@@ -84,7 +85,7 @@ function frame(now) {
   stage?.glass(screen.canvas.getContext('2d'), now);
   crt.draw(now, stage?.trouble(now));
   light?.draw(screen.canvas, now, stage?.dark ? 1 - stage.dark : 1);
-  room.draw(now, now < pc.savedUntil || stage?.busy(now));
+  room.draw(now, now < pc.savedUntil || stage?.busy(now), screen.canvas, stage?.dark ? 1 - stage.dark : 1);
   keys.draw(now);
   hook?.draw(pc);
   if (paper && config.chat) {                                 // the notes are never over code or a program's output

@@ -1,7 +1,8 @@
 // Draws the real terminal (terminal.py) on the PC's screen: 50 columns and 12 rows below the webcam. Older lines go up
 // into the space beside it.
-const COLUMNS = 50, X = 32, CELL = (882 - 2 * X) / COLUMNS, LINE = 31, TOP = 384, BESIDE = 31;      // BESIDE: characters left of the webcam
-const FONT = `bold ${CELL / 0.602}px Menlo, "Geeza Pro", monospace`;
+import { DOS, BIG } from './fonts.js';
+const COLUMNS = 50, CELL = BIG / 2, X = (882 - COLUMNS * CELL) / 2, LINE = 31, TOP = 384, BESIDE = 31;      // BESIDE: characters left of the webcam
+const FONT = `bold ${BIG}px ${DOS}`;
 const COLOURS = { default: '#f0f0f0', black: '#050505', red: '#ff6b6b', green: '#6dff8f', brown: '#ffe066', yellow: '#ffe066', blue: '#7f9bff', magenta: '#ff8ae2', cyan: '#5ff4ff', white: '#dcdcdc',
   brightblack: '#8a8a8a', brightred: '#ff8c8c', brightgreen: '#9dffb3', brightbrown: '#ffff7a', brightyellow: '#ffff7a', brightblue: '#a9bcff', brightmagenta: '#ffb0ee', brightcyan: '#a4faff', brightwhite: '#ffffff' };
 const colour = name => COLOURS[name] ?? (/^[0-9a-f]{6}$/i.test(name) ? '#' + name : COLOURS.default);

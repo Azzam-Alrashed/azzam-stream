@@ -31,8 +31,10 @@ void main() {
   // Light spreads inside the thick glass: a wide, soft halo around everything bright.
   // Twelve looks around, on a spiral that is turned differently at every dot, so no edge is ever seen twice.
   vec3 halo = vec3(0.); float turn = 6.2832 * dust(gl_FragCoord.xy);
-  for (int i = 0; i < 12; i++) { float n = float(i) + .5; halo += at(p + d * (5. + 3.6 * n) * vec2(cos(turn + n * 2.4), sin(turn + n * 2.4))) * (1. - n / 14.); }
-  vec3 colour = sharp + (glow * .05 + halo * .045) * (1. - .85 * sharp);                 // what is bright already stays as it is
+  for (int i = 0; i < 12; i++) { float n = float(i) + .5; vec3 s = at(p + d * (5. + 3.6 * n) * vec2(cos(turn + n * 2.4), sin(turn + n * 2.4))); halo += s * s * (1. - n / 14.); }     // squared: bright letters shine, the plain blue does not
+  vec3 colour = sharp + (glow * .034 + halo * .062) * (1. - .85 * sharp);                 // what is bright already stays as it is
+  // Old phosphor is worn: colours are less pure than on a new screen, and strongest in the middle.
+  colour = mix(vec3(dot(colour, vec3(.3, .59, .11))), colour, .90) * (1.04 - .13 * dot(c, c) + .035 * sin(p.x * 5. + 1.) * sin(p.y * 4.));
   // A tube that is on is never black: the phosphor shimmers faintly blue, strongest in the middle.
   colour += vec3(.034, .052, .088) * (1.12 - .5 * dot(c, c)) * (.88 + .24 * dust(floor(p * size / 2.) + floor(time * 15.)));
   // Inside the webcam's hole the glass is see-through (alpha 0) and only a cheap camera's faults are drawn:

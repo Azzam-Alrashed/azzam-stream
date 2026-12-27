@@ -1,14 +1,25 @@
 // Things that happen on the desk, in front of the photo. 'floppy': a disk leaves the desk and goes into the drive.
 // 'box': a software box with a name on it opens, and its disk goes into the drive.
-// 'book': a thick hardcover falls on the desk and opens at page 4.
+// 'book': a book falls on the desk and opens at page 4. BOOKS has the ones there are.
+// 'parcel': a parcel is cut open and gives out a book, which then opens as in 'book', or any picture in assets/parcel.
+// 'cv': a CV on two sheets of paper lands on the desk, is read and marked with a pen, and gets its verdict (cv.js).
 // 'fire': the PC glitches, fills with errors, sparks and burns, and coffee from the mug puts it out.
 // The disk, the mug and the desk without them are cut from the photo: assets/disk, desk, mug and desk-mug.png.
 import { Flame } from './flame.js';
 import { Box, corners } from './box.js';
 import { Book } from './book.js';
-export const LENGTH = { floppy: 6200, box: 12800, book: 22400, fire: 23000 };                       // ms
+import { Hacking } from './hacking.js';
+import { Parcel, MOUTH, knife } from './parcel.js';
+import { CV, LENGTH as CV_LENGTH } from './cv.js';
+const BOOKS = { systems: Book, hacking: Hacking };
+const LENGTH = { floppy: 6200, box: 12800, book: 22400, fire: 23000, parcel: 12600, cv: CV_LENGTH };             // ms
+// The moments of the parcel, ms: it is on the desk, the knife goes in and out, it springs open, the contents are up, it goes away, the contents drop
+// and land, and a book begins to open. OPENING is that moment in the scene 'book'.
+const UNPACK = { land: 620, cut: 2600, cutEnd: 3900, pop: 4500, up: 6400, leave: 6900, drop: 7900, down: 8260, open: 8900 }, OPENING = 3300;
+export const lengthOf = (name, label) => name === 'parcel' && Object.hasOwn(BOOKS, label) ? UNPACK.open + LENGTH.book - OPENING : LENGTH[name];
 export const DARK = 18600;                                                // when the PC restarts, unseen: its screen is off
 
+const CV_REST = 120000;                                                  // after the CV the chat waits this long before it can ask again, ms
 const TURN = 1500;                                                        // a page goes over, ms
 const POP = 4300, IN = 9700;                                              // the box pops open; its disk is in the drive
 const HOME = [[129, 1758], [313, 1729], [378, 1837], [178, 1882]];         // the disk's corners on the desk
@@ -35,7 +46,7 @@ function spot(...stops) {
 export class Stage {
   // front: a canvas over everything. desk: a canvas right on the photo. steam: draws the mug's steam (hidden while the mug is away)
   constructor(front, desk, steam) {
-    Object.assign(this, { front: front.getContext('2d'), desk: desk.getContext('2d'), steam, scene: null, bits: [], out: false, burnt: 0 });
+    Object.assign(this, { front: front.getContext('2d'), desk: desk.getContext('2d'), steam, title: 'systems', scene: null, bits: [], out: false, burnt: 0 });
     this.images = { disk: picture('disk'), desk: picture('desk'), mug: picture('mug'), bare: picture('desk-mug') };
     this.blaze = new Flame(300, 230);
     this.flame = spot('rgba(255,236,150,.85)', 'rgba(255,140,24,.5)', 'rgba(200,40,0,.18)', 'rgba(120,10,0,0)');
@@ -44,11 +55,17 @@ export class Stage {
     this.soot = spot('rgba(12,7,4,.85)', 'rgba(12,7,4,.45)', 'rgba(12,7,4,0)');
   }
 
+  // Which book is on the desk from now on. A name that is not known changes nothing.
+  choose(name) { if (Object.hasOwn(BOOKS, name) && name !== this.title) { this.title = name; this.novel = null; } }
+
   hear(event, now) {
     if (event.type !== 'scene') return;
+    if (event.name === 'book' || event.name === 'parcel') this.choose(event.label);
     if (event.over) { this.out ||= event.name === 'floppy'; this.setDesk(false); return; }      // it was played before a reload
     if (event.name === 'box') { this.box = new Box(event.label || 'AI'); this.fresh = this.held = this.from = null; }
-    if (event.name === 'book') { this.novel ??= new Book(); this.still = null; }
+    if (event.name === 'parcel') { this.parcel = new Parcel(); this.gift = this.contents(event.label); this.still = null; }
+    if (event.name === 'cv') this.cv = new CV();                           // clean sheets every time
+    if (event.name === 'book') { this.novel ??= new BOOKS[this.title](); this.still = null; }
     this.errors = [...ERRORS].sort(() => Math.random() - 0.5); this.scene = event.name; this.since = now; this.last = now; this.bits = [];
   }
 
@@ -95,17 +112,18 @@ export class Stage {
   draw(now) {
     if (this.desk.textBaseline !== 'middle') this.setDesk(!!this.away);
     if (!this.scene) { if (this.burnt > 0) this.fade(now); return; }
-    const t = now - this.since, { front } = this;
+    const { front } = this;
+    let t = now - this.since;
     front.clearRect(0, 0, 1080, 1920);
-    if (this.scene === 'floppy') this.floppy(t); else if (this.scene === 'box') this.unbox(t); else if (this.scene === 'book') this.read(t); else if (this.scene === 'reading') this.hold(t, now); else this.fire(t, now);
-    this.last = now;
+    if (this.scene === 'floppy') this.floppy(t); else if (this.scene === 'box') this.unbox(t); else if (this.scene === 'book') this.read(t); else if (this.scene === 'reading') this.hold(t, now); else if (this.scene === 'parcel') this.unpack(t, now); else if (this.scene === 'cv') this.cv.draw(front, t, (...all) => this.sheet(...all)); else this.fire(t, now);
+    this.last = now; t = now - this.since;                                  // a parcel may have become a book
     if (!this.scene || this.scene === 'reading' || t < LENGTH[this.scene]) return;
     this.burnt = this.scene === 'fire' ? now + 90000 : 0;                  // the black mark goes away in the end
-    this.scene = null; this.dark = 0; this.bits = []; front.clearRect(0, 0, 1080, 1920);
+    this.scene = null; this.cv = null; this.dark = 0; this.bits = []; front.clearRect(0, 0, 1080, 1920);
   }
 
   // What the cat should come and look at: null, or where it is on the glass and whether it just popped.
-  wonder(now) { const t = now - this.since; if ((this.scene === 'book' || this.scene === 'reading') && t > 300 && t < 8000) return { x: 235, y: 1000, pop: t > 560 && t < 860 }; return this.scene === 'box' && t > 500 && t < IN ? { x: 235, y: t < 7000 ? 1000 : 860, pop: t > POP && t < POP + 300 } : null; }
+  wonder(now) { const t = now - this.since; if ((this.scene === 'book' || this.scene === 'reading') && t > 300 && t < 8000) return { x: 235, y: 1000, pop: t > 560 && t < 860 }; if (this.scene === 'parcel') return t > 300 && t < UNPACK.open ? { x: 235, y: 1000, pop: t > UNPACK.pop && t < UNPACK.pop + 300 } : null; return this.scene === 'box' && t > 500 && t < IN ? { x: 235, y: t < 7000 ? 1000 : 860, pop: t > POP && t < POP + 300 } : null; }
 
   // The disk is working in the drive: its light blinks.
   busy(now) { const t = now - this.since; return (this.scene === 'floppy' && t > 4100) || (this.scene === 'box' && t > IN); }
@@ -159,13 +177,63 @@ export class Stage {
     this.sheet(this.fresh, corners(this.fresh), at); front.restore();
   }
 
+  // What comes out of a parcel: something that can draw itself standing at x, y. A book, or a picture made for it.
+  contents(name) {
+    if (Object.hasOwn(BOOKS, name)) { const book = this.novel ??= new BOOKS[name](); return { opens: true, draw: (ctx, how) => book.draw(ctx, { open: 0, flip: 0, ...how }) }; }
+    const image = new Image(); image.src = `assets/parcel/${encodeURIComponent(name)}.png`;
+    return { draw: (ctx, { x, y, turn, size, shadow }) => {
+      if (!image.naturalWidth) return;                                     // not loaded, or there is no such picture
+      const fit = Math.min(520 / image.naturalWidth, 560 / image.naturalHeight) * size, wide = image.naturalWidth * fit * Math.cos(turn), tall = image.naturalHeight * fit;
+      if (shadow) ctx.drawImage(this.soot, x - wide * 0.62, y - 46, wide * 1.24, 84);
+      ctx.drawImage(image, x - wide / 2, y - tall, wide, tall);
+    } };
+  }
+
+  // The parcel lands, a knife cuts its tape, it springs open, and what was in it rises, shows itself and drops on the desk.
+  unpack(t, now) {
+    const { front, gift } = this, T = UNPACK, foot = 1790, sheet = (...all) => this.sheet(...all), leave = part(t, T.leave, T.drop);
+    if (gift.opens && t >= T.open) { this.scene = 'book'; this.since = now - OPENING; this.heard?.('opens'); this.read(OPENING); return; }      // from here it is the scene 'book'
+    const fall = clamp(t / T.land), after = t - T.land, hop = after < 0 ? 0 : 46 * Math.abs(Math.sin(after / 130)) * Math.exp(-after / 170), kick = t > T.pop ? Math.exp(-(t - T.pop) / 160) : 0;
+    const swing = t - T.pop, open = swing > 0 ? clamp(swing / 260) * (1 + 0.12 * Math.sin(swing / 60) * Math.exp(-swing / 260)) : 0, cut = clamp((t - T.cut) / (T.cutEnd - T.cut));
+    const strain = t > T.cutEnd + 150 && t < T.pop ? (t - T.cutEnd - 150) / (T.pop - T.cutEnd - 150) : 0;                // it wants to open
+    const x = 540 + 6 * strain * Math.sin(t / 15), y = foot - (1 - fall * fall) * 2300 - hop + 14 * kick + 900 * leave * leave, turn = mix(mix(-0.8, 0.5, fall), 0.2, part(t, 900, 2200));
+    this.thud(t < T.down ? after : t - T.down); this.dust(after, foot); this.dust(t - T.down, 1800);
+    const mouth = foot - MOUTH, shine = t > T.pop ? Math.min(1, swing / 120) * (1 - part(t, T.drop - 500, T.drop)) : 0;
+    if (shine > 0) this.rays(540, mouth, t, shine);
+    // The contents: small and deep in the parcel, then large above it, then as they are on the desk.
+    const up = part(t, T.pop + 250, T.up), drop = clamp((t - T.drop) / (T.down - T.drop)), high = mix(foot - 20, mouth - 70 + 8 * Math.sin(t / 300) * up, up), landed = drop === 1;
+    const away = gift.opens ? 0 : part(t, 11400, 12500), hop2 = landed ? 24 * Math.abs(Math.sin((t - T.down) / 105)) * Math.exp(-(t - T.down) / 110) : 0;
+    const show = () => gift.draw(front, { x: 540, y: mix(high, 1800, drop * drop) - hop2 + 900 * away * away, turn: mix(0.7 * Math.sin((t - T.pop) / 520) * (1 - part(t, T.drop - 300, T.down)), gift.opens ? -0.66 : 0, part(t, T.drop - 300, T.down)), size: mix(mix(0.52, 1.1, up), 1, drop), gleam: clamp((t - T.up + 200) / 1100), shadow: landed });
+    const outside = high < mouth - 45;                                    // it is clear of the parcel's front
+    if (leave < 1) {
+      const at = this.parcel.draw(front, sheet, { x, y, turn, cut, open, shine, inside: outside ? null : show });
+      const come = part(t, T.cut - 500, T.cut), go = part(t, T.cutEnd, T.cutEnd + 400);
+      if (come > 0 && go < 1) knife(front, at[0] - 500 * (1 - come) + 700 * go, at[1] - 260 * (1 - come) - 300 * go + (cut > 0 && cut < 1 ? 3 * Math.sin(t / 23) : 0));
+    }
+    if (outside) show();
+    if (t > T.pop) this.glitter(swing, 110, 540, mouth, 1);
+    if (kick > 0.03) { front.globalAlpha = 0.75 * kick; front.globalCompositeOperation = 'lighter'; front.drawImage(this.flame, 540 - 520, mouth - 460, 1040, 920); front.globalCompositeOperation = 'source-over'; front.globalAlpha = 1; }
+  }
+
+  // Something heavy landed, since ms ago: the whole picture shakes.
+  thud(since) {
+    const room = this.front.canvas.parentElement, hit = since > 0 && since < 700 ? Math.exp(-since / 120) : 0;
+    if (room) room.style.transform = hit > 0.01 ? `translate(${(7 * hit * Math.sin(since / 13)).toFixed(1)}px, ${(15 * hit * Math.cos(since / 19)).toFixed(1)}px)` : '';
+  }
+
+  dust(since, foot) {
+    if (since <= 0 || since >= 1000) return;
+    const { front } = this, old = since / 1000;
+    for (let i = 0; i < 20; i++) { const side = i % 2 ? 1 : -1, size = 60 + (100 + i * 6) * old; front.globalAlpha = 0.55 * (1 - old) ** 1.5; front.drawImage(this.vapour, 540 + side * (190 + (50 + i * 15) * Math.sqrt(old)) - size / 2, foot - 4 - (i * 37 % 70) * old - size / 2, size, size * 0.8); }
+    front.globalAlpha = 1;
+  }
+
   // The book slams down and the whole desk feels it; it shows how thick it is, opens, and its first pages go over to page 4.
   // Then a marker goes over what matters.
   // held: the chat holds the book: { spread, leave, idle: the number of the open pages when nothing moves, or false }
   read(t, held = null) {
-    const { front } = this, foot = 1800, since = t - 560, leave = held ? held.leave : part(t, 21000, 22300), quiet = held ? held.idle !== false : t > 14200 && t < 21000, room = front.canvas.parentElement;
-    const hit = since > 0 && since < 700 ? Math.exp(-since / 120) : 0;
-    if (room) room.style.transform = hit > 0.01 ? `translate(${(7 * hit * Math.sin(since / 13)).toFixed(1)}px, ${(15 * hit * Math.cos(since / 19)).toFixed(1)}px)` : '';
+    const { front } = this, foot = 1800, since = t - 560, leave = held ? held.leave : part(t, 21000, 22300), quiet = held ? held.idle !== false : t > 14200 && t < 21000;
+    this.thud(since);
     const near = 1 + 0.025 * part(t, 8000, 21000);                         // the eye comes slowly closer
     front.save(); front.translate(540, 1500); front.scale(near, near); front.translate(-540, -1500);
     if (held && this.stillOf !== held.idle) { this.still = null; this.stillOf = held.idle; }
@@ -186,10 +254,17 @@ export class Stage {
     front.restore();
   }
 
+  // An order from the chat for the CV. It covers the screen, so only when nothing else happens on the desk, and not again for a while.
+  showCV(now) {
+    if (this.scene || now < (this.cvAgain ?? 0)) return;
+    this.cvAgain = now + CV_LENGTH + CV_REST;
+    this.hear({ type: 'scene', name: 'cv' }, now); this.heard?.('cv');
+  }
+
   // An order from the chat for the book: open, next, back, close, or page with its number. What comes while a page is
   // turning waits its turn.
   order(what, now, number = 0) {
-    const t = now - this.since, start = since => { this.novel ??= new Book(); Object.assign(this, { scene: 'reading', since, last: now, still: null, stillOf: null, chat: { from: 0, to: 0, when: -9999, touched: now, closing: 0, waiting: [] } }); };
+    const t = now - this.since, start = since => { this.novel ??= new BOOKS[this.title](); Object.assign(this, { scene: 'reading', since, last: now, still: null, stillOf: null, chat: { from: 0, to: 0, when: -9999, touched: now, closing: 0, waiting: [] } }); };
     if (!this.scene && (what === 'open' || what === 'page')) { start(now); this.heard?.('reading'); if (what === 'open') return; }
     if (this.scene === 'book' && t > 8800 && t < 20500) start(now - 8800);                          // the show's own book: now it is theirs
     const { chat } = this;

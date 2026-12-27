@@ -1,4 +1,5 @@
 // Draws what the PC shows (pc.js) onto a flat canvas in the style of a DOS code editor.
+import { FINE, DOS, BIG } from './fonts.js';
 import { highlight, languageOf } from './highlight.js';
 import { drawWindow, drawSmall } from './webcam.js';
 import { drawAd } from './ad.js';
@@ -12,8 +13,8 @@ import { drawMatch } from './match.js';
 import { drawTerminal } from './terminal.js';
 import { drawNote, noteHeight } from './notepad.js';
 
-export const WIDTH = 882, HEIGHT = 756, FINE = 1.5;                       // FINE: drawn this much finer, so letters stay sharp on the bent glass
-const FONT = 'bold 29px Menlo, "Geeza Pro", monospace', LINE = 35, LEFT = 52, RIGHT = WIDTH - 52;
+export const WIDTH = 882, HEIGHT = 756;
+const FONT = `bold ${BIG}px ${DOS}`, LINE = 35, LEFT = 52, RIGHT = WIDTH - 52;
 const BLUE = '#0000a8', GREY = '#b8b8b8', WHITE = '#ffffff', YELLOW = '#ffff55', CYAN = '#55ffff';
 const COLOURS = { text: '#f0f0f0', keyword: YELLOW, string: '#7dff9a', comment: '#8fb4e8', number: CYAN, directive: '#ff9ad5' };
 const ARABIC = /[\u0591-\u08ff\ufb1d-\ufefc]/, LATIN = /[A-Za-z]/;
@@ -113,7 +114,7 @@ export class Screen {
     return x + 1;
   }
 
-  cursorAt(x, y) { this.at = [Math.min(x, RIGHT + 2), y]; if (this.cursor) this.box(Math.min(x, RIGHT + 2), y - 15, 17, 30, WHITE); }
+  cursorAt(x, y) { this.at = [Math.min(x, RIGHT + 2), y]; if (this.cursor) this.box(Math.min(x, RIGHT + 2), y - 16, 16, 32, WHITE); }
 
   // ---------- The three screens ----------
   drawEditor(pc, now) {
@@ -146,7 +147,7 @@ export class Screen {
     this.box(0, 0, WIDTH, HEIGHT, BLUE);
     this.box(0, 0, WIDTH, 54, GREY);
     ['File', 'Edit', 'Search', 'Run', 'Compile', 'Debug'].forEach((name, i) => {
-      const x = 44 + [0, 106, 212, 354, 442, 602][i];
+      const x = 44 + [0, 96, 192, 320, 400, 544][i];
       this.text(name, x, 32, '#000'); this.text(name[0], x, 32, '#a80000');
     });
     ctx.strokeStyle = GREY; ctx.lineWidth = 3;
