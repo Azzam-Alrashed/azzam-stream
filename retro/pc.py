@@ -186,17 +186,25 @@ def load(folder, settings, programs=None, looks=()):
     return json.dumps(project, ensure_ascii=False).encode(), texts
 
 
-ORDERS = {word: order for order, words in {
-    'open': 'open افتح', 'next': 'next التالي', 'back': 'prev back رجوع', 'close': 'close اقفل', 'page': 'page صفحة', 'jump': 'jump نط', 'sit': 'sit اجلس', 'sleep': 'sleep نام', 'stretch': 'stretch تمدد',
-    'run': 'run اركض', 'wash': 'wash اغسل', 'yawn': 'yawn تثاوب', 'hunt': 'hunt اصطد', 'spin': 'spin دور', 'wave': 'wave سلم', 'dance': 'dance ارقص', 'up': 'up فوق', 'down': 'down تحت'}.items() for word in words.split()}
+def plain(word):
+    """An Arabic word however it is typed: without vowel signs and stretching, and with one kind of alif, ya and ha."""
+    return re.sub('[\u064b-\u0652\u0640]', '', word).translate(str.maketrans('أإآىة', 'ااايه'))
+
+
+# Only words that are seldom a whole message by themselves: an order needs no "!".
+ORDERS = {plain(word): order for order, words in {
+    'open': 'open افتح', 'next': 'next التالي بعده', 'back': 'prev back رجوع ارجع السابق', 'close': 'close اقفل اغلق سكر', 'page': 'page صفحة', 'jump': 'jump نط اقفز', 'sit': 'sit اجلس اقعد', 'sleep': 'sleep نام',
+    'stretch': 'stretch تمدد', 'run': 'run اركض اجري', 'wash': 'wash اغسل تحمم', 'yawn': 'yawn تثاوب', 'hunt': 'hunt اصطد صيد', 'spin': 'spin دور لف', 'wave': 'wave سلم لوح', 'dance': 'dance ارقص',
+    'up': 'up فوق اطلع', 'down': 'down تحت انزل', 'cv': 'cv resume سيرة السيرة'}.items() for word in words.split()}
 
 
 def chat_orders(file):
-    """The orders in the chat (chat/reader.js keeps its last messages): "!jump", "!page 40" and so on, and nothing else of what people write."""
+    """The orders in the chat (chat/reader.js keeps its last messages): "jump", "page 40" and so on, and nothing else of what people write.
+    An order has to be the whole message. A "!" before it is fine too."""
     try:
         messages, orders = json.loads(file.read_text('utf-8')), []
         for message in messages:
-            found = re.fullmatch(r'[!！]+\s*([^\W\d]+)\s*(\d{1,3})?', message['text'].strip().lower())
+            found = re.fullmatch(r'[!！]*\s*([^\W\d]+)\s*(\d{1,3})?', plain(message['text'].strip().lower()))
             order = ORDERS.get(found[1]) if found else None
             if order and (order == 'page') == bool(found[2]):                        # only "page" has a number, and it needs one
                 orders.append([int(message['id']), order] + ([int(found[2])] if found[2] else []))

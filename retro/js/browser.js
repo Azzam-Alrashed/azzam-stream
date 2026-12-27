@@ -1,6 +1,7 @@
 // The PC's web browser, as in 1995: the page comes in slowly from top to bottom, then someone scrolls through it.
 // It shows the page the project really made (see "site" in pc.py). The page becomes a still picture: its scripts never
 // run and its links do nothing.
+import { DOS, SMALL } from './fonts.js';
 const VIEW = { x: 24, y: 172, w: 520, h: 520 };                       // where the page is on the PC's picture (882 x 756)
 const WINDOW = { x: 12, y: 14, w: 556, h: 728 };                      // left of the webcam window
 const WIDE = 400;                                                     // the page is laid out this wide, then enlarged for phones
@@ -68,7 +69,7 @@ export function drawBrowser(ctx, { look, since }, now, label) {
   raised(WINDOW.x, WINDOW.y, WINDOW.w, WINDOW.h);
   box(WINDOW.x + 6, WINDOW.y + 6, WINDOW.w - 12, 36, '#000080');
   const font = ctx.font;
-  ctx.font = 'bold 22px Menlo, "Geeza Pro", monospace';
+  ctx.font = `bold ${SMALL}px ${DOS}`;
   text('Web Browser', 28, 39, '#fff');
   raised(530, 25, 26, 26); text('x', 536, 37, '#000');
   ['Back', 'Home', 'Reload', 'Stop'].forEach((name, i) => {

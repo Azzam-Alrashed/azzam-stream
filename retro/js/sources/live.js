@@ -6,7 +6,7 @@ import { pictureTime } from '../graphics.js';
 import { zombieStep } from '../zombies.js';
 import { STEP } from '../doom.js';
 import { paceOf } from '../cards.js';
-import { LENGTH, DARK } from '../stage.js';
+import { lengthOf, DARK } from '../stage.js';
 import { TICK } from '../match.js';
 import { type } from '../typist.js';
 
@@ -83,7 +83,7 @@ export async function* live({ id, prompt: first }, { typos, fresh, speed, editor
   async function* happen({ scene: name, say = '', label = '' }) {
     yield step(scene(name, say, false, label), 600);
     if (name === 'fire') { editing = null; yield step(restart(prompt, 'YASIN BIOS 1.0', 'Memory test ... OK', 'Coffee detected ... OK', ''), DARK * speed); }
-    yield step({ type: 'goal', before: 0, text: 0, total: 0, ready: 0 }, (LENGTH[name] - (name === 'fire' ? DARK : 0)) * speed);
+    yield step({ type: 'goal', before: 0, text: 0, total: 0, ready: 0 }, (lengthOf(name, label) - (name === 'fire' ? DARK : 0)) * speed);
   }
 
   // cut: the program is not finished, something is about to happen to it
@@ -149,7 +149,7 @@ export async function* live({ id, prompt: first }, { typos, fresh, speed, editor
     for (; number < steps.length; number++) {
       const now = steps[number];
       if (number < done) {                                                // finished before the reload
-        if (now.scene) yield step(scene(now.scene, '', true));
+        if (now.scene) yield step(scene(now.scene, '', true, now.label));
         if (now.file) files.set(now.file, now.text);
         if (now.prompt) prompt = now.prompt;
         if (now.file && number === done - 1) { yield step(open(now.file)); yield step(restore(now.text)); editing = now.file; }

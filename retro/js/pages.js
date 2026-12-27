@@ -118,10 +118,14 @@ MIPS | list | 32 registers ¦ Every instruction 32 bits ¦ Only two touch memory
 The big picture | stack | Application ¦ Language ¦ Assembly ¦ OS ¦ Machine ¦ Microcode ¦ Gates | I know what is under it all! | WE FINISHED!!!
 `;
 
-let chapter = '';
-export const PAGES = TEXT.trim().split('\n').flatMap(line => {
-  if (line.startsWith('# ')) { chapter = 'CHAPTER ' + line.slice(2); return []; }
-  // the parts are taken from both ends, because code may hold a | of its own
-  const parts = line.split(' | '), [title, kind] = parts, [blue, red] = parts.slice(-2);
-  return [{ chapter, title, kind, on: parts.slice(2, -2).join(' | ').split(' ¦ ').map(s => s.replace(/^¦ | ¦$/g, '')), blue, red }];
-});
+// Turns such a text into pages. hacking-pages.js is written the same way.
+export function read(text) {
+  let chapter = '';
+  return text.trim().split('\n').flatMap(line => {
+    if (line.startsWith('# ')) { chapter = 'CHAPTER ' + line.slice(2); return []; }
+    // the parts are taken from both ends, because code may hold a | of its own
+    const parts = line.split(' | '), [title, kind] = parts, [blue, red] = parts.slice(-2);
+    return [{ chapter, title, kind, on: parts.slice(2, -2).join(' | ').split(' ¦ ').map(s => s.replace(/^¦ | ¦$/g, '')), blue, red }];
+  });
+}
+export const PAGES = read(TEXT);

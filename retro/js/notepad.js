@@ -1,4 +1,5 @@
 // A Notepad window at the bottom of the PC's screen: it says in everyday words what the line being written does.
+import { DOS, SMALL } from './fonts.js';
 const X = 24, W = 834, BOTTOM = 700, TITLE = 36, TEXT = 84, PER_LETTER = 32;      // ms for each letter it writes
 const FONT = size => `bold ${size}px "Geeza Pro", Menlo, sans-serif`;
 
@@ -33,7 +34,7 @@ export function drawNote(ctx, note, now) {
   box(X + 8, y + 8, W, h, 'rgba(0,0,0,.5)');
   box(X, y, W, h, '#fff'); box(X + 2, y + 2, W - 2, h - 2, '#404040'); box(X + 2, y + 2, W - 4, h - 4, '#c0c0c0');
   box(X + 5, y + 5, W - 10, TITLE - 4, '#000080');
-  ctx.font = 'bold 22px Menlo, "Geeza Pro", monospace'; ctx.fillStyle = '#fff';
+  ctx.font = `bold ${SMALL}px ${DOS}`; ctx.fillStyle = '#fff';
   ctx.fillText(arabic ? 'Notepad - \u2068شرح الكود\u2069' : 'Notepad - Notes', X + 16, y + 22);
   box(X + W - 35, y + 9, 24, 24, '#c0c0c0'); ctx.fillStyle = '#000'; ctx.fillText('x', X + W - 30, y + 20);
   box(X + 6, y + TITLE + 3, W - 12, h - TITLE - 9, '#fff');

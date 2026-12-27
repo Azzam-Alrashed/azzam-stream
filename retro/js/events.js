@@ -15,7 +15,7 @@
 //   browse(look)         the web browser opens the project's page, 'plain' or 'styled' (see browser.js)
 //   files(list, current) the project window: list = [{ path, done }], current = index of the next file
 //   progress(done, total) how much of the project is written, in characters
-//   scene(name, say)     something happens on the desk (stage.js): 'floppy', 'box', 'book' or 'fire'. say: the headline meanwhile. label: the name on the box
+//   scene(name, say)     something happens on the desk (stage.js): 'floppy', 'box', 'book', 'parcel', 'cv' or 'fire'. say: the headline meanwhile. label: the name on the box, or which book, or what is in the parcel
 //   restart(prompt, lines) the computer starts again: only these lines on the DOS screen
 export const scene = (name, say, over = false, label = '') => ({ type: 'scene', name, say, over, label });      // over: it happened before a reload
 export const restart = (prompt, ...lines) => ({ type: 'restart', prompt, lines });

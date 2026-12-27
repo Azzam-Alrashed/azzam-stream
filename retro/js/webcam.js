@@ -4,6 +4,7 @@
 // and the camera source behind this page in LIVE Studio shows through instead: steady, but still you.
 // Places are on the PC's picture (882 x 756), except CAMERA.
 import { config } from './config.js';
+import { DOS, SMALL } from './fonts.js';
 export const WINDOW = { x: 578, y: 103, w: 260, h: 250 };
 export const HOLE = { x: 589, y: 145, w: 238, h: 170 };
 // The smaller webcam window under the advert, above the Notepad.
@@ -11,9 +12,9 @@ export const UNDER = { x: 578, y: 361, w: 260, h: 186 }, UNDER_HOLE = { x: 584, 
 export const CAMERA = { x: 684, y: 316, w: 252, h: 424 };             // on the page: where the camera source lies. Bigger
                                                                       // than the hole, which moves during a glitch
 export const UNDER_CAMERA = { x: 678, y: 660, w: 262, h: 215 };
-// The photo of the PC lies behind the glass, so it needs an opening too.
-export function openPhoto(photo, { x, y, w, h } = CAMERA) {
-  photo.style.clipPath = `path(evenodd, "M0 0H1080V1920H0Z M${x} ${y}h${w}v${h}h${-w}Z")`;
+// The photo of the PC lies behind the glass, so it needs an opening too, and so does every layer of light over the picture.
+export function openPhoto(layers, { x, y, w, h } = CAMERA) {
+  for (const layer of layers) layer.style.clipPath = `path(evenodd, "M0 0H1080V1920H0Z M${x} ${y}h${w}v${h}h${-w}Z")`;
 }
 
 export function drawWindow(ctx, now) {
@@ -28,11 +29,11 @@ export function drawWindow(ctx, now) {
     ctx.fillStyle = '#b8b8b8'; ctx.fillRect(tx - 6, ty - 12, tw + 12, 24);
     ctx.fillStyle = colour; ctx.fillText(text, tx, ty);
   };
-  ctx.font = 'bold 24px Menlo, monospace';
+  ctx.font = `${SMALL}px ${DOS}`;
   label('WEBCAM', x + (w - ctx.measureText('WEBCAM').width) / 2, y + 21, '#000');
-  ctx.font = 'bold 20px Menlo, monospace';
+  ctx.font = `${SMALL}px ${DOS}`;
   label(now % 1600 < 900 ? '● LIVE' : '  LIVE', x + 20, y + h - 18, '#a80000');
-  ctx.font = 'bold 15px Menlo, monospace'; ctx.fillStyle = '#ffd23c';                                           // burnt into the picture by the camera
+  ctx.font = `${SMALL}px ${DOS}`; ctx.fillStyle = '#ffd23c';                                           // burnt into the picture by the camera
   ctx.fillText(`${two(d.getDate())}-${two(d.getMonth() + 1)}-95 ${two(d.getHours())}:${two(d.getMinutes())}`, HOLE.x + 12, HOLE.y + HOLE.h - 14);
   ctx.font = font;
 }
@@ -45,10 +46,10 @@ export function drawSmall(ctx, now) {
   box(x + 12, y + 12, w, h, 'rgba(0,0,0,.55)');
   box(x, y, w, h, '#fff'); box(x + 3, y + 3, w - 3, h - 3, '#555'); box(x + 3, y + 3, w - 6, h - 6, '#c3c3c3');
   box(x + 6, y + 6, w - 12, 26, '#000082');
-  ctx.font = 'bold 19px Menlo, monospace'; ctx.fillStyle = '#fff'; ctx.fillText(config.film === 'screen' ? 'MY MAC' : 'WEBCAM', x + 14, y + 20);
+  ctx.font = `${SMALL}px ${DOS}`; ctx.fillStyle = '#fff'; ctx.fillText(config.film === 'screen' ? 'MY MAC' : 'WEBCAM', x + 14, y + 20);
   ctx.fillStyle = '#ff5a5a'; ctx.fillText(now % 1600 < 900 ? '● LIVE' : '  LIVE', x + w - 86, y + 20);
   box(hole.x, hole.y, hole.w, hole.h, '#000');
-  ctx.font = 'bold 15px Menlo, monospace'; ctx.fillStyle = '#ffd23c';
+  ctx.font = `${SMALL}px ${DOS}`; ctx.fillStyle = '#ffd23c';
   ctx.fillText(`${two(d.getDate())}-${two(d.getMonth() + 1)}-95 ${two(d.getHours())}:${two(d.getMinutes())}`, hole.x + 10, hole.y + hole.h - 13);
   ctx.restore();
 }

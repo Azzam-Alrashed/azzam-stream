@@ -8,8 +8,14 @@
   html, body { margin: 0; width: 1080px; height: 1920px; background: transparent; overflow: hidden; }
   body { position: relative; }
   #pc { position: absolute; inset: 0; width: 1080px; height: 1920px; }
-  /* The waves fade out before they reach the monitor. "screen" adds their light to the photo. */
-  #waves { position: absolute; left: 0; top: 0; mix-blend-mode: screen; mask: linear-gradient(#000 70%, transparent 95%); }
+  /* The wall behind the PC, see room.js. "screen" adds its light to the photo's dark background. */
+  #wall { position: absolute; left: 0; top: 0; width: 1080px; height: 1300px; mix-blend-mode: screen; }
+  /* The room is darker than the photo, so that the monitor is its main light: least beside the glass, most in the corners. */
+  #shade { position: absolute; inset: 0; mix-blend-mode: multiply;
+           background: radial-gradient(ellipse 760px 1040px at 540px 760px, #fff 45%, #bab4b8 78%, #8d8790 100%); }
+  /* One camera films everything: darker corners and a little moving grain over the whole picture. */
+  #lens { position: absolute; inset: 0; background: radial-gradient(ellipse 900px 1330px at 50% 46%, transparent 62%, rgba(0,0,4,.42) 100%); }
+  #film { position: absolute; inset: 0; mix-blend-mode: overlay; opacity: .13; }
   /* Below TikTok's own bar at the top, above the monitor. */
   #hook { position: absolute; left: 0; top: 146px; }
   #floppy { position: absolute; left: 738px; top: 1280px; width: 18px; height: 11px; border-radius: 3px; opacity: 0;
@@ -35,15 +41,18 @@
 <div id="room">
 <img id="pc" src="assets/pc.jpg" alt="">
 <canvas id="desk" width="1080" height="230"></canvas>
-<canvas id="waves" width="1080" height="250"></canvas>
+<canvas id="wall" width="540" height="650"></canvas>
 <canvas id="hook" width="1080" height="92"></canvas>
 <i id="floppy"></i>
 <i class="steam"></i><i class="steam"></i><i class="steam"></i>
 <canvas id="keys" width="1080" height="330"></canvas>
+<div id="shade"></div>
 <canvas id="light" width="135" height="240"></canvas>
 <div id="glass"></div>
 <canvas id="notes" width="1080" height="410"></canvas>
 <canvas id="stage" width="1080" height="1920"></canvas>
+<div id="lens"></div>
+<div id="film"></div>
 </div>
 <script type="module" src="js/main.js"></script>
 <script type="module" src="js/dev.js"></script>
